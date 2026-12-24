@@ -17,11 +17,11 @@ export type ErrorCode =
 
 /** 利用者に理由を返せる失敗。想定外の例外とは区別する。 */
 export class HubError extends Error {
-  constructor(
-    readonly code: ErrorCode,
-    message: string = code,
-  ) {
+  readonly code: ErrorCode;
+
+  constructor(code: ErrorCode, message: string = code) {
     super(message);
     this.name = "HubError";
+    this.code = code;
   }
 }

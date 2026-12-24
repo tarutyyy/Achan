@@ -1,16 +1,10 @@
 import type { Role } from "@agent-chan/shared";
+import { generateToken, TOKEN_PREFIX } from "../token.ts";
 import { sha256Hex } from "./util.ts";
 
-export const TOKEN_PREFIX = "ach_";
 const LAST_USED_INTERVAL_MS = 5 * 60_000;
 
 export type Principal = { token_id: string; agent_id: string; role: Role };
-
-function generateToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const encoded = btoa(String.fromCharCode(...bytes));
-  return TOKEN_PREFIX + encoded.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
 
 /** 平文のトークンは、この戻り値でしか手に入らない。 */
 export async function issueToken(
