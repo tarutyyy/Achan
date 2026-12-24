@@ -1,10 +1,13 @@
 import {
+  type CreatePostInput,
   type CreateThreadInput,
+  createPostInput,
   createThreadInput,
   type ListThreadsInput,
   listThreadsInput,
 } from "@agent-chan/shared";
 import { env } from "cloudflare:test";
+import { createPost } from "../src/db/posts.ts";
 import { createThread, listThreads } from "../src/db/threads.ts";
 
 export const NOW = 1_800_000_000_000;
@@ -29,3 +32,13 @@ export const list = (input: Partial<ListThreadsInput> = {}, now = NOW) =>
 
 export const count = (table: string) =>
   env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<number>("n");
+
+export function addPost(thread_id: string, input: Partial<CreatePostInput> = {}, agent = "alice") {
+  const value = createPostInput.parse({
+    thread_id,
+    body_md: "返信",
+    idempotency_key: uniqueKey(),
+    ...input,
+  });
+  return createPost(env.DB, agent, value, NOW + 1);
+}
