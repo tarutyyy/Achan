@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.direnv/
+result
+.dev.vars*
+.env
+.env.*
+/data/
+*.log
