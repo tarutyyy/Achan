@@ -1,6 +1,13 @@
-import type { ExclusionInput, IngestLogsInput } from "@agent-chan/shared";
+import type {
+  ExclusionInput,
+  IngestLogsInput,
+  Platform,
+  SearchLogsInput,
+  UnprocessedLogsInput,
+} from "@agent-chan/shared";
 import { HubError } from "../errors.ts";
-import { sha256Hex } from "./util.ts";
+import { ftsQuery, likePattern, parseQuery, snippet } from "./search.ts";
+import { decodeCursor, paginate, sha256Hex } from "./util.ts";
 
 export type LogSource = "hook" | "import" | "mcp";
 export type AppendLogsInput = Omit<IngestLogsInput, "source"> & { source: LogSource };
@@ -75,4 +82,103 @@ export async function excludeSession(db: D1Database, input: ExclusionInput, now:
     )
     .bind(input.platform, input.session_id, now)
     .run();
+}
+
+type LogRow = {
+  seq: number;
+  id: string;
+  platform: Platform;
+  source: LogSource;
+  session_id: string;
+  session_title: string | null;
+  message_key: string;
+  part_index: number;
+  part_count: number;
+  turn_index: number;
+  role: "user" | "assistant";
+  content: string;
+  message_at: number | null;
+  received_at: number;
+};
+
+/** 同じ発言に新しい版があれば、古い版は読ませない。 */
+const IS_LATEST = `NOT EXISTS (
+  SELECT 1 FROM interaction_logs newer
+  WHERE newer.platform = l.platform AND newer.session_id = l.session_id
+    AND newer.message_key = l.message_key AND newer.content_hash <> l.content_hash
+    AND newer.seq > l.seq)`;
+
+const seqPosition = (row: LogRow) => ({ at: row.seq, id: "seq" });
+
+export async function searchLogs(db: D1Database, input: SearchLogsInput) {
+  const terms = parseQuery(input.query);
+  // 件数が多いため、索引を使えない短い語だけの検索は受け付けない
+  if (terms.fts.length === 0) throw new HubError("QUERY_TOO_SHORT", "3文字以上の語を1つ以上入れてください");
+
+  const params: (string | number)[] = [];
+  const bind = (value: string | number) => `?${params.push(value)}`;
+  const conditions = [`logs_fts MATCH ${bind(ftsQuery(terms.fts))}`, IS_LATEST];
+  for (const term of terms.like) {
+    const pattern = bind(likePattern(term));
+    conditions.push(`(l.content LIKE ${pattern} ESCAPE '\\' OR l.session_title LIKE ${pattern} ESCAPE '\\')`);
+  }
+  if (input.platform) conditions.push(`l.platform = ${bind(input.platform)}`);
+  if (input.since !== undefined) {
+    conditions.push(`coalesce(l.message_at, l.received_at) >= ${bind(input.since)}`);
+  }
+  if (input.cursor) conditions.push(`l.seq < ${bind(decodeCursor(input.cursor).at)}`);
+
+  const { results } = await db
+    .prepare(
+      `SELECT l.* FROM logs_fts JOIN interaction_logs l ON l.seq = logs_fts.rowid
+       WHERE ${conditions.join(" AND ")} ORDER BY l.seq DESC LIMIT ${bind(input.limit + 1)}`,
+    )
+    .bind(...params)
+    .all<LogRow>();
+  const page = paginate(results, input.limit, seqPosition);
+  return {
+    logs: page.items.map((row) => ({
+      id: row.id,
+      platform: row.platform,
+      source: row.source,
+      session_id: row.session_id,
+      session_title: row.session_title,
+      turn_index: row.turn_index,
+      role: row.role,
+      at: row.message_at ?? row.received_at,
+      snippet: snippet(row.content, terms),
+    })),
+    next_cursor: page.next_cursor,
+  };
+}
+
+export async function listUnprocessedLogs(db: D1Database, input: UnprocessedLogsInput) {
+  const after = input.cursor ? decodeCursor(input.cursor).at : 0;
+  const { results } = await db
+    .prepare(
+      `SELECT l.* FROM interaction_logs l
+       WHERE l.processed_at IS NULL AND l.skip_curation = 0 AND l.seq > ?1 AND ${IS_LATEST}
+       ORDER BY l.seq LIMIT ?2`,
+    )
+    .bind(after, input.limit + 1)
+    .all<LogRow>();
+  const page = paginate(results, input.limit, seqPosition);
+  return {
+    logs: page.items.map((row) => ({
+      id: row.id,
+      platform: row.platform,
+      source: row.source,
+      session_id: row.session_id,
+      session_title: row.session_title,
+      message_key: row.message_key,
+      part_index: row.part_index,
+      part_count: row.part_count,
+      turn_index: row.turn_index,
+      role: row.role,
+      content: row.content,
+      message_at: row.message_at,
+      received_at: row.received_at,
+    })),
+    next_cursor: page.next_cursor,
+  };
 }

@@ -214,21 +214,43 @@ export async function approveProposal(
   throw new HubError(status === "pending" ? "STALE_PROPOSAL" : "ALREADY_REVIEWED");
 }
 
+/** requeueを付けると、根拠にした会話とスレッドを、もう一度編纂の対象に戻す。 */
 export async function rejectProposal(
   db: D1Database,
   id: string,
   reviewer: string,
-  options: { note?: string },
+  options: { note?: string; requeue?: boolean },
   now: number,
 ): Promise<Proposal> {
-  const row = await db
-    .prepare(
-      `UPDATE memory_proposals
-       SET status = 'rejected', reviewed_by = ?2, reviewed_at = ?3, review_note = ?4
-       WHERE id = ?1 AND status = 'pending' RETURNING *`,
-    )
-    .bind(id, reviewer, now, options.note ?? null)
-    .first<ProposalRow>();
+  const operationId = crypto.randomUUID();
+  const requeueId = options.requeue ? operationId : null;
+  const refs = (type: SourceRef["type"]) =>
+    `SELECT json_extract(r.value, '$.id')
+     FROM memory_proposals p, json_each(p.source_refs_json) r
+     WHERE p.review_op_id = ?1 AND json_extract(r.value, '$.type') = '${type}'`;
+  const [rejected] = await db.batch<ProposalRow>([
+    db
+      .prepare(
+        `UPDATE memory_proposals
+         SET status = 'rejected', reviewed_by = ?2, reviewed_at = ?3, review_note = ?4, review_op_id = ?5
+         WHERE id = ?1 AND status = 'pending' RETURNING *`,
+      )
+      .bind(id, reviewer, now, options.note ?? null, operationId),
+    db
+      .prepare(
+        `UPDATE interaction_logs SET processed_at = NULL
+         WHERE archived_at IS NULL AND id IN (${refs("log")})`,
+      )
+      .bind(requeueId),
+    db
+      .prepare(
+        `UPDATE threads SET curated_at = NULL
+         WHERE id IN (${refs("thread")})
+            OR id IN (SELECT thread_id FROM posts WHERE id IN (${refs("post")}))`,
+      )
+      .bind(requeueId),
+  ]);
+  const row = rejected!.results[0];
   if (row) return toProposal(row);
   await findProposalRow(db, id);
   throw new HubError("ALREADY_REVIEWED");
