@@ -1,0 +1,20 @@
+import type { McpServer } from "@modelcontextprotocol/server";
+import type { Principal } from "../db/tokens.ts";
+import { HubError } from "../errors.ts";
+
+export type ToolContext = { server: McpServer; db: D1Database; principal: Principal };
+
+const text = (value: unknown) => [{ type: "text" as const, text: JSON.stringify(value) }];
+
+/** 結果をJSONの文字で返す。想定外の失敗は、内部の事情を伝えずに記録だけ残す。 */
+export async function reply(run: () => Promise<unknown>) {
+  try {
+    return { content: text(await run()) };
+  } catch (error) {
+    if (error instanceof HubError) {
+      return { content: text({ error: { code: error.code, message: error.message } }), isError: true };
+    }
+    console.error(error);
+    return { content: text({ error: { code: "INTERNAL" } }), isError: true };
+  }
+}
