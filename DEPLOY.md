@@ -32,6 +32,26 @@
 
 `pnpm release` だけでよい。テスト、公開の予行、表の更新、公開の順に進み、どこかで失敗すれば止まる。
 
+## 会話の自動記録（Claude Codeを使うPCごと）
+
+開発環境（`nix develop`）の中で行う。
+
+1. `pnpm tokens issue <PCの名前> ingest --remote` でトークンを発行し、`pnpm hook:install` の標準入力に渡す。
+2. 記録したくない場所があれば、`~/.config/agent-chan/claude-code-hook.json` の `exclude_dirs` に絶対パスで書く。
+3. 次の応答から記録が始まる。動いているかは、ログの画面の「最後の連絡」か、`~/.local/state/agent-chan/claude-code/last-run.json` で分かる。
+
+その場だけ記録しないときは `ACHAN_SKIP=1 claude` で始める。やめるときは `pnpm hook:uninstall` のあと、トークンを失効させる。
+フックを直したときは、もう一度 `pnpm hook:install` を実行する。
+
+## 編纂係（1台だけ）
+
+1. `pnpm tokens issue curator curator --remote` でトークンを発行し、`pnpm curator:install` の標準入力に渡す。
+2. 画面のないサーバーでは、`claude setup-token` で作ったトークンを `~/.config/agent-chan/curator.env` に `CLAUDE_CODE_OAUTH_TOKEN=…` と書き、`chmod 600` にする。
+3. `pnpm curator --dry-run` で、提案の内容だけを見る。
+4. よければ `systemctl --user enable --now agent-chan-curator.timer` で、1日1回の実行を始める。ログインしていない間も動かすには `loginctl enable-linger` が必要。
+
+結果は `journalctl --user -u agent-chan-curator` で見られる。失敗は管理画面にも出る。
+
 ## 元に戻す
 
 - プログラム: `pnpm wrangler rollback`
