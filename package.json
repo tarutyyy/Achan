@@ -3,10 +3,14 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.9.0",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --workspace-concurrency=1 test",
-    "check": "pnpm typecheck && pnpm test"
+    "check": "pnpm typecheck && pnpm test",
+    "hook:install": "pnpm --filter @agent-chan/claude-code-hook hook:install",
+    "hook:uninstall": "pnpm --filter @agent-chan/claude-code-hook hook:uninstall"
   }
 }

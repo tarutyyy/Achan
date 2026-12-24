@@ -101,6 +101,14 @@ describe("会話の読み取り", () => {
     expect((await read(titled)).position.title).toBe("D1の相談");
   });
 
+  it("題名の切れ目にある鍵も、先頭が残らない", async () => {
+    const key = "sk-test-1234567890abcdefghijklmn";
+    for (let pad = 20; pad < 60; pad++) {
+      const { position } = await read([user(`${"あ".repeat(pad)} api_key=${key}`)]);
+      expect(position.title).not.toContain("sk-t");
+    }
+  });
+
   it("壊れた行は飛ばし、形が想定と違う発言は数える", async () => {
     const broken = await read(["{壊れた行\n", "\n", user("読める")]);
     expect(texts(broken)).toEqual(["読める"]);

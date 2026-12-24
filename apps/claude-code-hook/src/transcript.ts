@@ -1,4 +1,5 @@
 import { open } from "node:fs/promises";
+import { redact } from "@agent-chan/shared";
 
 /** 会話ファイルをどこまで読んだか。ファイルは末尾に追記されるだけなので、続きから読める。 */
 export type Position = { offset: number; turn: number; title: string | null };
@@ -81,11 +82,14 @@ function parse(line: string): Json | null {
 function readTitle(line: Json): string | null {
   const title =
     line.type === "custom-title" ? line.customTitle : line.type === "ai-title" ? line.aiTitle : null;
-  return typeof title === "string" && title.trim() ? title.trim().slice(0, 200) : null;
+  return typeof title === "string" && title.trim() ? toTitle(title, 200) : null;
 }
 
 const firstLine = ({ role, text }: { role: string; text: string }) =>
-  role === "user" ? text.trim().split("\n")[0]!.slice(0, 60) : null;
+  role === "user" ? toTitle(text.trim().split("\n")[0]!, 60) : null;
+
+/** 先に切ると、途中で切れた鍵を見落とす。必ず伏せ字にしてから切る。 */
+const toTitle = (text: string, max: number) => redact(text.trim()).slice(0, max).toWellFormed();
 
 type Found = { role: "user" | "assistant"; text: string };
 

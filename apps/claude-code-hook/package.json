@@ -5,13 +5,16 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "hook:install": "node scripts/install.ts",
+    "hook:uninstall": "node scripts/install.ts --uninstall"
   },
   "dependencies": {
     "@agent-chan/shared": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.0",
     "typescript": "7.1.2",
     "vitest": "^5.1.2"
   }
