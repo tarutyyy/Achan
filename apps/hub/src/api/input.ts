@@ -14,3 +14,9 @@ export async function readBody<T extends z.ZodType>(c: Context, schema: T): Prom
   });
   return parseInput(schema, body);
 }
+
+/** URLの値は文字なので、数で受け取る項目だけ直してから確かめる。 */
+export function readQuery<T extends z.ZodType>(c: Context, schema: T): z.output<T> {
+  const { limit, ...query } = c.req.query();
+  return parseInput(schema, limit === undefined ? query : { ...query, limit: Number(limit) });
+}

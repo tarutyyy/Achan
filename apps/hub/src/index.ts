@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { ingest } from "./api/ingest.ts";
+import { internal } from "./api/internal.ts";
 import { HubError, httpStatus } from "./errors.ts";
 import { handleMcp } from "./mcp/index.ts";
 import { requireOwner } from "./middleware/access.ts";
@@ -27,6 +28,7 @@ app.use(
 app.use("/mcp", requireToken("agent"));
 app.all("/mcp", (c) => handleMcp(c.req.raw, c.env.DB, c.get("principal")));
 app.use("/api/internal/*", requireToken("curator"));
+app.route("/api/internal", internal);
 app.all("/api/internal/*", (c) => c.notFound());
 app.use("/api/ingest/*", requireToken("ingest"));
 app.route("/api/ingest", ingest);

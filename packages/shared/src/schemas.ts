@@ -194,6 +194,9 @@ export const curationResultInput = z.strictObject({
   processed_log_ids: z.array(id).max(LIMITS.markLogs),
   processed_thread_ids: z.array(id).max(LIMITS.markThreads),
 });
+export const archiveAckInput = z.strictObject({
+  log_ids: z.array(id).min(1).max(LIMITS.markLogs),
+});
 
 export type ListThreadsInput = z.output<typeof listThreadsInput>;
 export type GetThreadInput = z.output<typeof getThreadInput>;

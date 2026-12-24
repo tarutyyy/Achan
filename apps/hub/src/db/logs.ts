@@ -134,6 +134,20 @@ export async function excludeSession(db: D1Database, input: ExclusionInput, now:
     .run();
 }
 
+/** 退避済みの本文を消す。重複を見分けるため、行は残す。未処理のログには触れない。 */
+export async function archiveLogs(db: D1Database, ids: string[], now: number): Promise<number> {
+  const { results } = await db
+    .prepare(
+      `UPDATE interaction_logs SET content = '', archived_at = ?2
+       WHERE id IN (SELECT value FROM json_each(?1)) AND archived_at IS NULL
+         AND (processed_at IS NOT NULL OR skip_curation = 1)
+       RETURNING id`,
+    )
+    .bind(JSON.stringify(ids), now)
+    .all();
+  return results.length;
+}
+
 export async function recordHeartbeat(
   db: D1Database,
   agentId: string,
