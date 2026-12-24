@@ -25,7 +25,7 @@ const KNOWN_FORMATS: [RegExp, string][] = [
     /-----BEGIN [A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----|$)/g,
     mark("private-key"),
   ],
-  [/\beyJ[\w-]{10,4000}\.[\w-]{10,8000}\.[\w-]{10,2000}/g, mark("jwt")],
+  [/(?<![\w-])eyJ[\w-]{10,4000}\.[\w-]{10,8000}\.[\w-]{10,2000}/g, mark("jwt")],
   [
     new RegExp(
       String.raw`\b(?:${[
