@@ -4,7 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   // 公開先はこのドメインだけ。ほかのURLからは開けないようにする
-  "routes": [{ "pattern": "agent-chan.tarutyyy.boo", "custom_domain": true }],
+  "routes": [{ "pattern": "achan.tarutyyy.boo", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
   // 値は `wrangler secret put` で登録し、ここには書かない
