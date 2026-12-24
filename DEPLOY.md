@@ -6,13 +6,11 @@
 
 「オーナー」の付いた手順は、オーナー本人が行う。
 
-1. **オーナー**: 公開先を決める。
-   - 自分のドメインがCloudflareにある: `wrangler.jsonc` に `"routes": [{ "pattern": "<ホスト名>", "custom_domain": true }]` を加える
-   - ない: `"workers_dev": true` にする（`https://agent-chan.<名前>.workers.dev`）。[SPEC.md](SPEC.md) §4.4も直す
+1. 公開先は `https://agent-chan.tarutyyy.boo` とする（2026-12-24決定、設定済み）。
 2. **オーナー**: `pnpm wrangler login` で、D1も操作できる権限を許可する。
 3. `pnpm wrangler d1 create agent-chan` を実行し、表示されたIDを `wrangler.jsonc` の `database_id` に書いてcommitする。
 4. **オーナー**: CloudflareのZero Trustで、アプリケーション（Self-hosted）を作る。
-   - 対象: 公開先のホスト名の全体（パスは空）
+   - 対象: `agent-chan.tarutyyy.boo` の全体（パスは空）
    - ポリシー: Allow。条件は自分のメールアドレスだけ
    - Destinations → Public path overrides: `/mcp`、`/api/internal/*`、`/api/ingest/*`。この3つは固定トークンで守る
 5. **オーナー**: 次の3つを `pnpm wrangler secret put <名前>` で登録する。
