@@ -49,7 +49,7 @@ ChatGPT Plus、Claude Pro、Google AI Proの**サブスクリプションだけ*
 - `apps/hub`: Hono、D1（生SQL、ORMなし）、Zod、SSR HTML、`@cloudflare/workers-oauth-provider`（OAuth用、KVを使用）
 - `apps/curator`: Node.js LTS、Claude Code（`claude -p`、Claude Proでログイン）
 - `apps/importer`: Node.js LTS（CLI）
-- テスト: Vitest、`@cloudflare/vitest-pool-workers`
+- テスト: Vitest、`@cloudflare/vitest-plugin`
 
 ---
 
