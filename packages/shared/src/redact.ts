@@ -68,6 +68,11 @@ const KNOWN_FORMATS: [RegExp, string][] = [
     new RegExp(String.raw`(\b[a-z][a-z0-9+.-]{1,20}://[^\s:/@]{0,200}:)${NOT_DONE}[^\s/@]{1,500}(?=@)`, "gi"),
     `$1${mark("password")}`,
   ],
+  // curl -u 名前:パスワード。docker -u 1000:1000 のような番号は残す
+  [
+    new RegExp(String.raw`(\s(?:-u|--user)[ =]["']?[^\s:"']{1,100}:)${NOT_DONE}(?!\d+\b)[^\s"']{1,500}`, "g"),
+    `$1${mark("password")}`,
+  ],
 ];
 
 const PASSWORD_NAME = String.raw`passw(?:or)?d|passphrase|passwd|pwd`;
@@ -76,7 +81,7 @@ const SECRET_NAME = String.raw`${PASSWORD_NAME}|secret|token(?!s|i)|api[_-]?key|
 /** `DB_PASSWORD=値`、`"apiKey": "値"`、`--token 値` の形。 */
 const ASSIGNMENT = new RegExp(
   String.raw`((?<![\w-])[\w.-]{0,60}?(?:${SECRET_NAME})[\w-]{0,30})` +
-    String.raw`(["'\x60]?\s{0,5}(?::=|=>|[:=])\s{0,5}|(?<=--[\w-]{1,90})\s{1,5})` +
+    String.raw`(["'\x60]?\s{0,5}(?::=|=>|[:=：＝])\s{0,5}|(?<=--[\w-]{1,90})\s{1,5})` +
     String.raw`(?:"([^"\r\n]{1,2000})"|'([^'\r\n]{1,2000})'|\x60([^\x60\r\n]{1,2000})\x60|([^\s"'\x60,;)}\]>]{1,2000}))`,
   "gi",
 );
@@ -94,6 +99,7 @@ const CODE_WORDS =
 function isHarmless(name: string, value: string, isBare: boolean): boolean {
   if (value.startsWith("[REDACTED:") || /^[*.•x…]+$/i.test(value)) return true;
   if (/^(?:\$[\w({]|<|\{\{|%\w+%$)/.test(value)) return true;
+  if (/pwd$/i.test(name) && value.startsWith("/")) return true;
   if (!IS_PASSWORD.test(name) && (/^[\d.]+$/.test(value) || value.length < 8)) return true;
   if (!isBare) return /\s/.test(value) && !IS_PASSWORD.test(name);
   if (CODE_WORDS.test(value) || /^(?:process\.|import\.|env\.|os\.|this\.|self\.|await$|new$)/.test(value)) return true;

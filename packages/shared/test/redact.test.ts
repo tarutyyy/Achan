@@ -45,6 +45,8 @@ describe("伏せ字", () => {
     ["-H 'authorization: Basic dXNlcjpwYXNz'", "-H 'authorization: Basic [REDACTED:authorization]'"],
     ["Cookie: a=1; session=xyz", "Cookie: [REDACTED:cookie]"],
     ["postgres://me:p4ss@db.example/x", "postgres://me:[REDACTED:password]@db.example/x"],
+    ["password：Abc12345", "password：[REDACTED:secret]"],
+    ["curl -u me:pass1234 https://x.example", "curl -u me:[REDACTED:password] https://x.example"],
     ["パスワードは hunter2 です", "パスワードは [REDACTED:password] です"],
     ["パスワード：「Abc!2345」", "パスワード：「[REDACTED:password]」"],
   ])("%s", (input, expected) => {
@@ -57,6 +59,8 @@ describe("伏せ字", () => {
     "const token = generateToken();",
     "password = process.env.DB_PASSWORD",
     "password: ${DB_PASSWORD}",
+    "PWD=/home/me/project",
+    "docker run -u 1000:1000 image",
     "max_tokens: 100000、tokens used: 7898",
     "tokenizer = 'trigram'",
     "tokenize='trigram'",
