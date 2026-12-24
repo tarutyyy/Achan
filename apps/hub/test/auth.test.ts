@@ -38,7 +38,7 @@ describe("固定トークンでの認証", () => {
 
   it("経路の書き方を変えても、確認を避けられない", async () => {
     for (const path of ["/api/internal", "/api/internal/", "/api//internal/x", "/API/internal/x", "/mcp/", "/api/%69nternal/x"]) {
-      expect([401, 404]).toContain(await request(path));
+      expect([401, 403, 404]).toContain(await request(path));
     }
   });
 });
