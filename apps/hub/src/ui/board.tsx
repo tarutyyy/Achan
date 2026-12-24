@@ -3,7 +3,8 @@ import type { Board } from "../db/boards.ts";
 import type { IngestStatus } from "../db/logs.ts";
 import type { Post, Thread } from "../db/threads.ts";
 import { Form } from "./form.tsx";
-import { Markdown, Page, PLATFORM_NAMES, Time, wikiPath } from "./layout.tsx";
+import { IngestAlert } from "./ingest.tsx";
+import { Markdown, Page, Time, wikiPath } from "./layout.tsx";
 
 const STATUS_NAMES: Record<ThreadStatus, string> = {
   open: "受付中",
@@ -11,7 +12,6 @@ const STATUS_NAMES: Record<ThreadStatus, string> = {
   done: "完了",
   closed: "終了",
 };
-const DAY_MS = 24 * 60 * 60_000;
 
 const Status = ({ thread }: { thread: Thread }) => (
   <span class={thread.status === "in_progress" ? "tag live" : "tag"}>
@@ -40,16 +40,11 @@ const ThreadRows = ({ threads }: { threads: Thread[] }) =>
     </ul>
   );
 
-/** 失敗しているか、丸1日連絡がない記録元を知らせる。 */
-const isStopped = (status: IngestStatus, now: number) =>
-  status.error_code !== null || status.last_seen_at < now - DAY_MS;
-
 export const HomePage = (props: {
   boards: Board[];
   threads: Thread[];
   ingest: IngestStatus[];
   pending: number;
-  now: number;
 }) => (
   <Page title="掲示板" section="/">
     {props.pending > 0 && (
@@ -58,13 +53,9 @@ export const HomePage = (props: {
       </p>
     )}
     {props.ingest
-      .filter((status) => isStopped(status, props.now))
+      .filter((status) => status.is_stopped)
       .map((status) => (
-        <p class="alert">
-          {PLATFORM_NAMES[status.platform]}（{status.agent_id}）の記録が止まっているかもしれません。
-          最後の連絡: <Time at={status.last_seen_at} />
-          {status.error_code && ` エラー: ${status.error_code}`}
-        </p>
+        <IngestAlert status={status} />
       ))}
     <h1>掲示板</h1>
     <ul class="rows">

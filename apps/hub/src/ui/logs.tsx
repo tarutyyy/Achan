@@ -1,6 +1,13 @@
 import { type Platform, PLATFORMS } from "@agent-chan/shared";
-import type { getLogSession, listLogSessions, LogSource, searchLogs } from "../db/logs.ts";
+import type {
+  getLogSession,
+  IngestStatus,
+  listLogSessions,
+  LogSource,
+  searchLogs,
+} from "../db/logs.ts";
 import { Form } from "./form.tsx";
+import { IngestList } from "./ingest.tsx";
 import { Markdown, Page, PLATFORM_NAMES, sessionPath, Time } from "./layout.tsx";
 
 type Hits = Awaited<ReturnType<typeof searchLogs>>["logs"];
@@ -15,11 +22,13 @@ export const LogListPage = (props: {
   error?: string | undefined;
   hits: Hits | null;
   sessions: Sessions;
+  ingest?: IngestStatus[];
   next: string | null;
 }) => (
   <Page title="対話ログ" section="/logs">
     <h1>対話ログ</h1>
     <p class="lead">鍵やパスワードは自動で伏せていますが、完全には防げません。</p>
+    {props.ingest && <IngestList statuses={props.ingest} />}
     <form class="search" action="/logs">
       <input name="q" value={props.query} aria-label="検索語" placeholder="検索する語（3文字以上を1つ）" />
       <select name="platform" aria-label="サービス">

@@ -67,11 +67,11 @@ ui.get("/", async (c) => {
   const [boards, { threads }, ingest, pending] = await Promise.all([
     listBoards(c.env.DB),
     listThreads(c.env.DB, listThreadsInput.parse({}), now),
-    listIngestStatus(c.env.DB),
+    listIngestStatus(c.env.DB, now),
     countPendingProposals(c.env.DB),
   ]);
   return c.html(
-    <HomePage boards={boards} threads={threads} ingest={ingest} pending={pending} now={now} />,
+    <HomePage boards={boards} threads={threads} ingest={ingest} pending={pending} />,
   );
 });
 
@@ -152,7 +152,8 @@ ui.get("/logs", async (c) => {
     return c.html(<LogListPage {...props} />);
   }
   const { sessions, next } = await listLogSessions(c.env.DB, { platform, before, limit: 30 });
-  const props = { query, platform, hits: null, sessions, next: nextQuery("before", next) };
+  const ingest = await listIngestStatus(c.env.DB, Date.now());
+  const props = { query, platform, hits: null, sessions, ingest, next: nextQuery("before", next) };
   return c.html(<LogListPage {...props} />);
 });
 

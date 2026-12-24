@@ -412,11 +412,30 @@ export type IngestStatus = {
   last_seen_at: number;
   last_success_at: number | null;
   error_code: string | null;
+  is_stopped: boolean;
 };
 
-export async function listIngestStatus(db: D1Database): Promise<IngestStatus[]> {
+const HOUR_MS = 60 * 60_000;
+const SILENT_MS = 7 * 24 * HOUR_MS;
+
+/**
+ * 記録元の状況を返す。
+ * 使っていない日にも知らせないよう、同じサービスのAIがHubを使った形跡と比べる。
+ */
+export async function listIngestStatus(db: D1Database, now: number): Promise<IngestStatus[]> {
   const { results } = await db
-    .prepare("SELECT * FROM ingest_status ORDER BY agent_id, platform")
-    .all<IngestStatus>();
-  return results;
+    .prepare(
+      `SELECT s.*, (SELECT max(t.last_used_at) FROM api_tokens t
+         WHERE t.role = 'agent' AND t.agent_id = replace(s.platform, '_', '-')) AS used_at
+       FROM ingest_status s ORDER BY s.agent_id, s.platform`,
+    )
+    .all<Omit<IngestStatus, "is_stopped"> & { used_at: number | null }>();
+  return results.map(({ used_at, ...status }) => ({
+    ...status,
+    is_stopped:
+      status.error_code !== null ||
+      status.last_seen_at < now - SILENT_MS ||
+      // 使い始めたばかりなら、まだ応答が終わっていないだけかもしれない
+      (used_at !== null && used_at > status.last_seen_at + HOUR_MS && used_at < now - HOUR_MS),
+  }));
 }

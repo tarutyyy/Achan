@@ -109,15 +109,55 @@ describe("管理画面", () => {
     expect(new Set(found).size).toBe(32);
   });
 
-  it("記録が止まっていたら知らせる", async () => {
-    const beat = (at: number, error_code?: string) =>
-      recordHeartbeat(env.DB, "pc", { platform: "claude_code", version: "1", ...(error_code && { error_code }) }, at);
-    await beat(Date.now());
-    expect((await open("/")).text).not.toContain("止まっているかも");
-    await beat(Date.now(), "NETWORK");
-    expect((await open("/")).text).toContain("NETWORK");
-    await beat(Date.now() - 25 * 60 * 60_000);
-    expect((await open("/")).text).toContain("止まっているかも");
+  describe("記録が止まっていないか", () => {
+    const HOUR = 60 * 60_000;
+    const beat = (ago: number, error_code?: string) =>
+      recordHeartbeat(
+        env.DB,
+        "pc",
+        { platform: "claude_code", version: "1", ...(error_code && { error_code }) },
+        Date.now() - ago,
+      );
+    const used = (agent: string, ago: number) =>
+      env.DB.prepare(
+        `INSERT INTO api_tokens (id, agent_id, role, token_hash, created_at, last_used_at)
+         VALUES (?1, ?2, 'agent', ?1, 0, ?3)`,
+      )
+        .bind(crypto.randomUUID(), agent, Date.now() - ago)
+        .run();
+    const warned = async () => (await open("/")).text.includes("止まっているかも");
+
+    it("Claude Codeを使ったのに記録が来なければ知らせる", async () => {
+      await beat(5 * HOUR);
+      expect(await warned()).toBe(false);
+      await used("codex", 2 * HOUR);
+      expect(await warned()).toBe(false);
+      await used("claude-code", 2 * HOUR);
+      expect(await warned()).toBe(true);
+      await beat(0);
+      expect(await warned()).toBe(false);
+    });
+
+    it("使い始めた直後と、しばらく使っていない間は知らせない", async () => {
+      await beat(50 * HOUR);
+      await used("claude-code", 0.1 * HOUR);
+      expect(await warned()).toBe(false);
+      await beat(8 * 24 * HOUR);
+      expect(await warned()).toBe(true);
+    });
+
+    it("失敗の報告は、理由を付けて知らせる", async () => {
+      await beat(0, "TRANSCRIPT_FORMAT");
+      expect((await open("/")).text).toContain("形式が変わった");
+      await beat(0, "HTTP_503");
+      expect((await open("/logs")).text).toContain("HTTP_503");
+    });
+
+    it("ログの画面には、いつも最後の連絡を出す", async () => {
+      expect((await open("/logs")).text).toContain("まだ動いていません");
+      await beat(0);
+      expect((await open("/logs")).text).toContain("最後の連絡");
+    });
   });
 
   it("根拠から元の場所へ移れる", async () => {
