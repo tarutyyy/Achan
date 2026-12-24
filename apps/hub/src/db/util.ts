@@ -11,7 +11,7 @@ export type Position = { at: number; id: string };
 export const encodeCursor = ({ at, id }: Position): string => `${at}:${id}`;
 
 export function decodeCursor(cursor: string): Position {
-  const match = /^(\d{1,15}):(.{1,100})$/.exec(cursor);
+  const match = /^(\d{1,15}):(.{1,200})$/.exec(cursor);
   if (!match) throw new HubError("INVALID_CURSOR");
   return { at: Number(match[1]), id: match[2]! };
 }
