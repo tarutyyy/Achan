@@ -96,6 +96,7 @@ agent-chan/
 ├── tsconfig.base.json
 ├── SPEC.md
 ├── PLAN.md                 # commit単位の作業計画
+├── DEPLOY.md               # 公開の手順
 ├── packages/shared/src/
 │   ├── constants.ts        # 上限値、プラットフォーム、ロール
 │   ├── schemas.ts          # Zodスキーマ
