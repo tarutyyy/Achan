@@ -572,14 +572,14 @@ IDを複数受け取るSQLは、D1の変数の数の上限を避けるため、J
 | `GET /memories?cursor=&limit=` | Wikiの見出し一覧（`slug`, `title`, `tags`, `version`）。最大200 |
 | `GET /memories/:slug` | Wikiの全文と版 |
 | `POST /curation-results` | Proposalの登録と処理済みの記録を**1つのbatch**で行う |
-| `POST /logs/archive-ack` | 退避済みログの本文を消す（最大200件） |
+| `POST /logs/archive-ack` | 退避済みログの本文を消す。入力は `{ log_ids }`（最大200件） |
 
 `POST /curation-results` の入力:
 
 ```text
 {
-  proposals: [{ action, target_slug, base_version?, proposed_title?,
-                proposed_body_md?, proposed_tags?, rationale, source_refs }],
+  proposals: [{ action, target_slug, base_version?, title?,
+                body_md?, tags?, rationale, source_refs }],   // 最大20件
   processed_log_ids: string[],       // 最大200件
   processed_thread_ids: string[]     // 最大20件
 }
