@@ -7,8 +7,10 @@ import {
   listThreadsInput,
 } from "@agent-chan/shared";
 import { env } from "cloudflare:test";
+import { type AppendLogsInput, appendLogs } from "../src/db/logs.ts";
 import { createPost } from "../src/db/posts.ts";
 import { createThread, listThreads } from "../src/db/threads.ts";
+import { sha256Hex } from "../src/db/util.ts";
 
 export const NOW = 1_800_000_000_000;
 export const MINUTE = 60_000;
@@ -41,4 +43,26 @@ export function addPost(thread_id: string, input: Partial<CreatePostInput> = {},
     ...input,
   });
   return createPost(env.DB, agent, value, NOW + 1);
+}
+
+/** 発言の一覧から、番号とハッシュを付けて保存する。 */
+export async function addLogs(
+  contents: string[],
+  input: Partial<Omit<AppendLogsInput, "messages">> & { key?: (index: number) => string } = {},
+  now = NOW,
+) {
+  const { key = (i: number) => `m${i}`, ...rest } = input;
+  const messages = await Promise.all(
+    contents.map(async (content, i) => ({
+      message_key: key(i),
+      content_hash: await sha256Hex(content),
+      part_index: 0,
+      part_count: 1,
+      turn_index: i,
+      role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
+      content,
+    })),
+  );
+  const session = { platform: "claude_code", source: "hook", session_id: "s1", skip_curation: false } as const;
+  return appendLogs(env.DB, { ...session, ...rest, messages }, now);
 }
