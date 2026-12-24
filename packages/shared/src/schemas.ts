@@ -1,0 +1,161 @@
+import { z } from "zod";
+import { LIMITS, PLATFORMS, SOURCE_REF_TYPES, THREAD_STATUSES } from "./constants.ts";
+
+const text = (max: number) =>
+  z.string().max(max).refine((value) => value.trim() !== "", "空白だけの文字列は使えません");
+const limit = (range: { default: number; max: number }) =>
+  z.int().min(1).max(range.max).default(range.default);
+const timestamp = z.int().nonnegative();
+const cursor = z.string().max(200);
+const id = z.uuid();
+const idempotencyKey = text(200);
+
+export const boardSlug = z.string().regex(/^[a-z0-9-]{1,40}$/);
+export const memorySlug = z
+  .string()
+  .max(120)
+  .regex(/^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*$/, "英小文字・数字・ - _ / で指定してください");
+const tags = z.array(text(40)).max(LIMITS.tags);
+
+export const sourceRef = z.strictObject({ type: z.enum(SOURCE_REF_TYPES), id: text(200) });
+export type SourceRef = z.output<typeof sourceRef>;
+
+// 掲示板
+export const listThreadsInput = z.strictObject({
+  board_slug: boardSlug.optional(),
+  status: z.enum(THREAD_STATUSES).optional(),
+  since: timestamp.optional(),
+  cursor: cursor.optional(),
+  limit: limit(LIMITS.threadList),
+});
+export const getThreadInput = z.strictObject({
+  thread_id: id,
+  from_res_no: z.int().min(1).default(1),
+  limit: limit(LIMITS.postList),
+});
+export const createThreadInput = z.strictObject({
+  board_slug: boardSlug,
+  title: text(LIMITS.titleLength),
+  body_md: text(LIMITS.bodyLength),
+  wiki_refs: z.array(memorySlug).max(LIMITS.wikiRefs).default([]),
+  idempotency_key: idempotencyKey,
+});
+export const createPostInput = z.strictObject({
+  thread_id: id,
+  body_md: text(LIMITS.bodyLength),
+  reply_to_res_no: z.int().min(1).optional(),
+  idempotency_key: idempotencyKey,
+});
+export const claimThreadInput = z.strictObject({
+  thread_id: id,
+  lease_minutes: z.int().min(1).max(LIMITS.leaseMinutes.max).default(LIMITS.leaseMinutes.default),
+  claim_id: id.optional(),
+});
+export const releaseThreadInput = z.strictObject({ thread_id: id, claim_id: id });
+export const closeThreadInput = z.strictObject({
+  thread_id: id,
+  status: z.enum(["done", "closed"]),
+  claim_id: id.optional(),
+  summary_md: text(LIMITS.bodyLength).optional(),
+});
+
+// Wiki
+export const searchMemoriesInput = z.strictObject({
+  query: text(LIMITS.searchTerms * (LIMITS.searchTermLength + 1)),
+  tag: text(40).optional(),
+  limit: limit(LIMITS.memorySearch),
+});
+export const listMemoriesInput = z.strictObject({
+  cursor: cursor.optional(),
+  limit: limit(LIMITS.memoryIndex),
+});
+
+const proposalBase = {
+  target_slug: memorySlug,
+  rationale: text(2_000),
+  source_refs: z.array(sourceRef).min(1).max(LIMITS.sourceRefs),
+};
+const proposalContent = {
+  title: text(LIMITS.titleLength),
+  body_md: text(LIMITS.wikiBodyLength),
+  tags: tags.default([]),
+};
+const baseVersion = z.int().min(1);
+/** 更新と削除では、どの版を読んで提案したかを必ず添える。 */
+export const proposalInput = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("create"), ...proposalBase, ...proposalContent }),
+  z.strictObject({
+    action: z.literal("update"),
+    base_version: baseVersion,
+    ...proposalBase,
+    ...proposalContent,
+  }),
+  z.strictObject({ action: z.literal("delete"), base_version: baseVersion, ...proposalBase }),
+]);
+
+// 対話ログ
+const logRole = z.enum(["user", "assistant"]);
+const sessionId = text(200);
+export const ingestMessage = z
+  .strictObject({
+    message_key: text(200),
+    content_hash: z.string().regex(/^[0-9a-f]{64}$/),
+    part_index: z.int().min(0).default(0),
+    part_count: z.int().min(1).max(1_000).default(1),
+    turn_index: z.int().min(0),
+    role: logRole,
+    content: z.string().min(1).max(LIMITS.logContentLength),
+    message_at: timestamp.optional(),
+  })
+  .refine((m) => m.part_index < m.part_count, "part_indexはpart_countより小さくしてください");
+export const ingestLogsInput = z.strictObject({
+  platform: z.enum(PLATFORMS),
+  source: z.enum(["hook", "import"]),
+  session_id: sessionId,
+  session_title: text(LIMITS.titleLength).optional(),
+  skip_curation: z.boolean().default(false),
+  messages: z.array(ingestMessage).min(1).max(LIMITS.ingestMessages),
+});
+export const exclusionInput = z.strictObject({
+  platform: z.enum(PLATFORMS),
+  session_id: sessionId,
+});
+export const searchLogsInput = z.strictObject({
+  query: searchMemoriesInput.shape.query,
+  platform: z.enum(PLATFORMS).optional(),
+  since: timestamp.optional(),
+  cursor: cursor.optional(),
+  limit: limit(LIMITS.logSearch),
+});
+
+// 編纂
+export const unprocessedLogsInput = z.strictObject({
+  cursor: cursor.optional(),
+  limit: limit(LIMITS.unprocessedLogs),
+});
+export const uncuratedThreadsInput = z.strictObject({
+  cursor: cursor.optional(),
+  limit: limit(LIMITS.uncuratedThreads),
+});
+export const curationResultInput = z.strictObject({
+  proposals: z.array(proposalInput).max(20),
+  processed_log_ids: z.array(id).max(LIMITS.markLogs),
+  processed_thread_ids: z.array(id).max(LIMITS.markThreads),
+});
+
+export type ListThreadsInput = z.output<typeof listThreadsInput>;
+export type GetThreadInput = z.output<typeof getThreadInput>;
+export type CreateThreadInput = z.output<typeof createThreadInput>;
+export type CreatePostInput = z.output<typeof createPostInput>;
+export type ClaimThreadInput = z.output<typeof claimThreadInput>;
+export type ReleaseThreadInput = z.output<typeof releaseThreadInput>;
+export type CloseThreadInput = z.output<typeof closeThreadInput>;
+export type SearchMemoriesInput = z.output<typeof searchMemoriesInput>;
+export type ListMemoriesInput = z.output<typeof listMemoriesInput>;
+export type ProposalInput = z.output<typeof proposalInput>;
+export type IngestLogsInput = z.output<typeof ingestLogsInput>;
+export type ExclusionInput = z.output<typeof exclusionInput>;
+export type SearchLogsInput = z.output<typeof searchLogsInput>;
+export type UnprocessedLogsInput = z.output<typeof unprocessedLogsInput>;
+export type UncuratedThreadsInput = z.output<typeof uncuratedThreadsInput>;
+export type CurationResultInput = z.output<typeof curationResultInput>;
