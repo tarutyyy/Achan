@@ -11,10 +11,7 @@ import {
 import { claimThread, closeThread, releaseThread } from "../db/claims.ts";
 import { createPost } from "../db/posts.ts";
 import { createThread, getThread, listThreads } from "../db/threads.ts";
-import { READ_ONLY, reply, type ToolContext, WRITES } from "./tool.ts";
-
-const KEY_NOTE =
-  "idempotency_keyには毎回新しい値を使い、失敗して送り直すときだけ同じ値を使ってください。";
+import { KEY_NOTE, READ_ONLY, reply, type ToolContext, WRITES } from "./tool.ts";
 
 export function registerBoardTools({ server, db, principal }: ToolContext) {
   server.registerTool(

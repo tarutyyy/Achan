@@ -32,7 +32,8 @@ export async function listUncuratedThreads(db: D1Database, input: UncuratedThrea
 
 const TABLES = { log: "interaction_logs", post: "posts", thread: "threads" } as const;
 
-async function assertRefsExist(db: D1Database, refs: SourceRef[]) {
+/** 根拠にした記録が、実在することを確かめる。 */
+export async function assertRefsExist(db: D1Database, refs: SourceRef[]) {
   for (const type of ["log", "post", "thread"] as const) {
     const ids = [...new Set(refs.filter((ref) => ref.type === type).map((ref) => ref.id))];
     if (ids.length === 0) continue;

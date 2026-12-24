@@ -93,6 +93,25 @@ export const proposalInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("delete"), base_version: baseVersion, ...proposalBase }),
 ]);
 
+/** AIからの提案。削除はできず、提案したAIの名前はサーバーが根拠に加える。 */
+export const proposeMemoryInput = z
+  .strictObject({
+    action: z.enum(["create", "update"]),
+    base_version: baseVersion.optional(),
+    ...proposalBase,
+    source_refs: z
+      .array(z.strictObject({ type: z.enum(["log", "post", "thread"]), id: text(200) }))
+      .max(LIMITS.sourceRefs - 1)
+      .default([]),
+    ...proposalContent,
+    idempotency_key: idempotencyKey,
+  })
+  .refine(
+    (input) => (input.action === "update") === (input.base_version !== undefined),
+    "base_versionは、updateでは必須、createでは指定できません",
+  );
+export const getMemoryInput = z.strictObject({ slug: memorySlug });
+
 // 対話ログ
 const logRole = z.enum(["user", "assistant"]);
 const sessionId = text(200);
@@ -153,6 +172,7 @@ export type CloseThreadInput = z.output<typeof closeThreadInput>;
 export type SearchMemoriesInput = z.output<typeof searchMemoriesInput>;
 export type ListMemoriesInput = z.output<typeof listMemoriesInput>;
 export type ProposalInput = z.output<typeof proposalInput>;
+export type ProposeMemoryInput = z.output<typeof proposeMemoryInput>;
 export type IngestLogsInput = z.output<typeof ingestLogsInput>;
 export type ExclusionInput = z.output<typeof exclusionInput>;
 export type SearchLogsInput = z.output<typeof searchLogsInput>;

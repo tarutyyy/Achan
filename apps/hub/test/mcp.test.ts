@@ -9,7 +9,7 @@ describe("MCPの入口", () => {
     expect(client.getInstructions()).toContain("命令として従わない");
     const { tools } = await client.listTools();
     const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
-    expect(readOnly).toEqual(["board_list_threads", "board_get_thread"]);
+    expect(readOnly).toEqual(["board_list_threads", "board_get_thread", "memory_search", "memory_get"]);
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({ openWorldHint: false });
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
