@@ -1,3 +1,7 @@
 packages:
   - packages/*
   - apps/*
+# 本体は別パッケージで届くため、インストール時のスクリプトは実行しない
+allowBuilds:
+  esbuild: false
+  workerd: false
