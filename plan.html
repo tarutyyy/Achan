@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>agent-chan 作業計画</title>
+<meta name="claude:search" content="agent-chanの作業計画と進み具合をまとめた1枚のページ。終わったこと、次に作るもの、段階ごとの作業、使えるようになる機能、オーナーに必要な準備を示す。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#f1f4f5);--sub:light-dark(#4a5459,#b3c0c6);--panel:light-dark(#e3ecf0,#1b2a32);--line:light-dark(#9fb2bb,#4b626e);--slate:light-dark(#2e6f8e,#7fc0de);--on:light-dark(#fff,#10191e);--red:light-dark(#d10f08,#ff7a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,4.5vw,60px) max(5vw,16px)}
+.band>*{max-width:1160px;margin-inline:auto}
+.tint{background:var(--panel)}
+h1{font-size:clamp(29px,4.4vw,46px);line-height:1.3;margin-block:0 12px}
+h1 i,h2 i{font-style:normal;display:inline-block}
+h2{font-size:clamp(23px,2.8vw,31px);line-height:1.4;margin-block:0 10px}
+h3{font-size:18px;line-height:1.5;margin:0 0 6px}
+p{margin-block:0 14px}.lead span{display:block;max-width:46em}.lead,small{color:var(--sub)}small{font-size:14px;display:block}
+ol,ul{margin:0;padding:0;list-style:none}code{overflow-wrap:anywhere}
+.track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-block:28px 0}
+.track li{padding:14px 16px 16px;background:var(--panel);border-top:10px solid var(--line)}
+.track .ok{background:var(--slate);border-color:var(--slate);color:var(--on)}
+.track .ok small{color:inherit}
+.track .now{border-color:var(--red);background:var(--bg);box-shadow:inset 0 0 0 3px var(--red)}
+.track b{display:block;line-height:1.5}
+.track em{font-style:normal;font-weight:700;font-size:14px}
+.track .now em{color:var(--red)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);margin-block:20px 0}
+.list li{position:relative;padding:7px 0 7px 30px}
+.list li::before{content:"";position:absolute;left:3px;top:14px;width:14px;height:14px;border:2px solid var(--slate);border-radius:3px}
+.list .d::before{content:"✓";border:0;top:7px;left:2px;color:var(--slate);font-weight:700}
+.rows li{display:grid;grid-template-columns:9em 1fr;gap:4px 24px;padding-block:14px;border-top:1px solid var(--line)}
+.scroll{overflow-x:auto;margin-block:20px 24px}.scroll svg{min-width:640px;width:100%;height:auto;display:block}
+svg text{fill:var(--ink);font-size:15px;text-anchor:middle}.ln{fill:none;stroke:var(--line);stroke-width:4}.pt{fill:var(--slate)}
+.st{font-size:21px;margin-block:34px 0}.cm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
+.cm li{display:grid;grid-template-columns:3.6em 1fr;gap:10px;padding-block:11px;border-top:1px solid var(--line);line-height:1.6}
+.cm .op b,.cm .op span{color:var(--red);font-weight:700}.cm .op small{font-weight:400}
+.rows li{grid-template-columns:15em 1fr!important}
+@media(max-width:860px){.track,.two,.cm{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.rows li{grid-template-columns:minmax(0,1fr)!important}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <h1><i>準備は完了。</i><i>次は土台と</i><i>データベースです</i></h1>
+  <p class="lead"><span>2026年12月24日時点の報告です。使う予定のAIは、すべて外部のサーバーを読み書きできると確認しました。本番のプログラムはまだ書いておらず、段階1の開始を待っています。</span></p>
+  <ol class="track">
+    <li class="ok"><em>✓ 完了</em><b>0. 準備と接続の確認</b><small>構想が実現できると確認</small></li>
+    <li class="now"><em>次に作る</em><b>1. 土台とデータベース</b><small>データを保存できる</small></li>
+    <li><em>これから</em><b>2. 掲示板とWiki</b><small>PCのAIが使える</small></li>
+    <li><em>これから</em><b>3. 自動の記録と編纂</b><small>会話から知識がたまる</small></li>
+    <li><em>これから</em><b>4. ブラウザとスマホ</b><small>どこからでも使える</small></li>
+  </ol>
+</header>
+
+<section class="band tint">
+  <h2>段階0で終わったこと</h2>
+  <div class="two">
+    <ul class="list">
+      <li class="d">仕様書を作り、データベースの定義が動くことを確認</li>
+      <li class="d">ChatGPT・Claude・Geminiのブラウザ版とスマホアプリから読み書き</li>
+      <li class="d">Claude Code・Codex・Antigravityから読み書き</li>
+    </ul>
+    <ul class="list">
+      <li class="d">APIキーなしのClaude Codeで、Wikiの記事案を決めた形で出力</li>
+      <li class="d">テスト用サーバーの削除</li>
+      <li class="d">nix flakeで開発環境を用意</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band">
+  <h2>どこで失敗しても、少しだけ戻ればよい形にする</h2>
+  <p class="lead"><span>作業を小さなcommit（変更の記録）に分け、段階ごとに別の線で進めます。あなたの確認が済んだものだけが、本線に入ります。</span></p>
+  <div class="scroll" tabindex="0" role="region" aria-label="手戻りの図"><svg viewBox="0 0 900 250" role="img" aria-label="段階1の線で失敗しても、本線は段階0のまま無事で、直前のcommitからやり直せる">
+    <defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--red)"/></marker></defs>
+    <path class="ln" d="M60 60H860"/><path class="ln" d="M110 60C150 60 140 160 190 160H560C620 160 610 60 660 60"/>
+    <circle class="pt" cx="110" cy="60" r="10"/><circle class="pt" cx="660" cy="60" r="10"/>
+    <circle class="pt" cx="210" cy="160" r="10"/><circle class="pt" cx="320" cy="160" r="10"/><circle class="pt" cx="540" cy="160" r="10"/>
+    <circle cx="430" cy="160" r="12" fill="var(--bg)" stroke="var(--red)" stroke-width="4"/>
+    <path d="M425 180C410 215 345 215 325 180" fill="none" stroke="var(--red)" stroke-width="3" marker-end="url(#b)"/>
+    <text x="110" y="35">段階0 完了</text><text x="660" y="35">確認して取り込む</text><text x="820" y="35">本線（main）</text>
+    <text x="210" y="138">1-1</text><text x="320" y="138">1-2</text><text x="430" y="136">失敗</text><text x="540" y="138">1-3 やり直し</text>
+    <text x="375" y="238">1つ前に戻る</text>
+  </svg></div>
+  <ul class="rows"><li><b>commitの途中でうまくいかない</b><span>そのcommitの作業だけを捨てる<small>前のcommitはそのまま</small></span></li><li><b>作ったばかりのcommitに誤りがある</b><span>直すcommitを後ろに足す<small>記録は書き換えない</small></span></li><li><b>作り方そのものを変えたい</b><span>前提にしているcommitから順に取り消し、作り直す<small>影響する範囲は、PLAN.md の表で確認する</small></span></li><li><b>段階の確認で方針が変わった</b><span>仕様書を先に直してcommitし、影響するcommitだけ作り直す<small>mainは前の段階のまま無事</small></span></li><li><b>公開したあとに不具合が出た</b><span>サーバーを1つ前の版に戻し、mainで取り消す<small>データベースは自動では戻らない</small></span></li></ul>
+</section>
+<section class="band tint">
+  <h2>commitは全部で43個</h2>
+  <p class="lead"><span>それぞれにテストを付け、通ったものだけを記録します。赤い★はcommitではなく、公開や確認の作業です。</span></p>
+  <h3 class="st">段階0: 準備の記録</h3><p class="lead"><span>今あるファイルを記録し、戻れる出発点を作る。</span></p>
+  <ol class="cm">
+<li><b>0-1</b><span>nix flakeの開発環境を追加<small>環境に入ると道具が動く</small></span></li>
+<li><b>0-2</b><span>仕様書と計画を追加<small>リンク切れがない</small></span></li>
+<li><b>0-3</b><span>接続試験のコードを追加<small>鍵が含まれていない</small></span></li>
+  </ol>
+  <h3 class="st">段階1: 土台とデータベース</h3><p class="lead"><span>PCの中だけで完結する。</span></p>
+  <ol class="cm">
+<li><b>1-1</b><span>プロジェクトの骨組みを追加<small>型チェックと空のテストが通る</small></span></li>
+<li><b>1-2</b><span>D1を使うテストの仕組みを追加<small>テスト用データベースを読み書きできる</small></span></li>
+<li><b>1-3</b><span>上限値と入力の決まりを追加<small>決まりに合わない入力を断る</small></span></li>
+<li><b>1-4</b><span>トークンの保存を追加<small>平文が保存されず、失効が効く</small></span></li>
+<li><b>1-5</b><span>スレッドの作成と一覧を追加<small>同じ作成を送り直しても増えない</small></span></li>
+<li><b>1-6</b><span>投稿を追加<small>番号が重複せず、50件で止まる</small></span></li>
+<li><b>1-7</b><span>担当の取得と完了を追加<small>同時でも担当は1つ。期限切れは引き継げる</small></span></li>
+<li><b>1-8</b><span>Wikiの保存と検索を追加<small>「D1 設計」や記号でも検索できる</small></span></li>
+<li><b>1-9</b><span>更新案の承認と却下を追加<small>二重承認や古い案で上書きされない</small></span></li>
+<li><b>1-10</b><span>対話ログの保存を追加<small>重複せず、除外した会話は残らない</small></span></li>
+<li><b>1-11</b><span>ログ検索と編纂済みの記録を追加<small>途中で失敗しても材料が失われない</small></span></li>
+  </ol>
+  <h3 class="st">段階2: 掲示板とWikiを動かす</h3><p class="lead"><span>早めに一度公開し、ログインの問題を先に見つける。</span></p>
+  <ol class="cm">
+<li><b>2-1</b><span>トークンでの認証を追加<small>失効は401、権限外は403になる</small></span></li>
+<li><b>2-2</b><span>MCPの入口と掲示板の閲覧を追加<small>PCのAIから手元のサーバーを読める</small></span></li>
+<li><b>2-3</b><span>管理画面のログインを追加<small>偽のヘッダでは入れない</small></span></li>
+<li><b>2-4</b><span>本番の設定を追加<small>公開の予行が通る</small></span></li>
+<li class=op><b>★2-A</b><span>最初の公開<small>本人だけが画面に入れ、AIが接続できる</small></span></li>
+<li><b>2-5</b><span>掲示板への書き込みを追加<small>投稿と担当の取得がMCPから動く</small></span></li>
+<li><b>2-6</b><span>Wikiの閲覧と更新案を追加<small>承認前はWikiが変わらない</small></span></li>
+<li><b>2-7</b><span>秘密の情報の伏せ字を追加<small>鍵やパスワードの例が残らない</small></span></li>
+<li><b>2-8</b><span>対話ログの閲覧と記録を追加<small>伏せ字のうえで保存される</small></span></li>
+<li><b>2-9</b><span>会話を受け取る窓口を追加<small>送信専用の権限で、読み出しはできない</small></span></li>
+<li><b>2-10</b><span>編纂係の窓口を追加<small>提案の登録と処理済みの記録が一体で動く</small></span></li>
+<li><b>2-11</b><span>掲示板・Wiki・ログの画面を追加<small>本文に埋め込まれた命令が動かない</small></span></li>
+<li><b>2-12</b><span>承認の画面を追加<small>差分を見て承認・却下できる</small></span></li>
+<li><b>2-13</b><span>スレッドの操作とログの削除を追加<small>削除した会話が検索に出ない</small></span></li>
+<li class=op><b>★2-B</b><span>公開とPCの3つのAIでの確認<small>相談、提案、承認が最後まで通る</small></span></li>
+  </ol>
+  <h3 class="st">段階3: 記録と編纂を自動にする</h3><p class="lead"><span>実際の会話を扱う前に、テスト用の会話で確かめる。</span></p>
+  <ol class="cm">
+<li><b>3-1</b><span>Claude Codeの会話の読み取りを追加<small>長い会話も欠けない</small></span></li>
+<li><b>3-2</b><span>送信と再送を追加<small>通信が切れても、作業を止めず後で送る</small></span></li>
+<li><b>3-3</b><span>記録が止まったときの警告を追加<small>止めると画面に警告が出る</small></span></li>
+<li class=op><b>★3-A</b><span>数日間の試用<small>会話がすべて残っている</small></span></li>
+<li><b>3-4</b><span>材料の取得と退避を追加<small>二重に起動せず、退避も重複しない</small></span></li>
+<li><b>3-5</b><span>Claude Codeの呼び出しを追加<small>道具を使えず、APIキーがあれば止まる</small></span></li>
+<li><b>3-6</b><span>更新する記事の選択を追加<small>テスト用の材料で正しい記事を選ぶ</small></span></li>
+<li><b>3-7</b><span>更新案の作成と提出を追加<small>元の内容を残した案になる</small></span></li>
+<li><b>3-8</b><span>1日1回の実行を追加<small>失敗しても次の日にやり直す</small></span></li>
+<li class=op><b>★3-B</b><span>編纂の試運転<small>予行の結果を見てから、本物の会話に使う</small></span></li>
+  </ol>
+  <h3 class="st">段階4: ブラウザ版とスマホへ広げる</h3><p class="lead"><span>一番不確かなログインから始める。</span></p>
+  <ol class="cm">
+<li><b>4-1</b><span>許可画面でのログインを追加<small>本人だけが許可できる</small></span></li>
+<li><b>4-2</b><span>接続ごとの名前と権限を追加<small>ログの閲覧を接続ごとに止められる</small></span></li>
+<li class=op><b>★4-A</b><span>3サービスでの接続確認<small>ブラウザ版とスマホの6通りで読み書きできる</small></span></li>
+<li><b>4-3</b><span>接続の一覧と取り消しを追加<small>取り消すと、すぐ使えなくなる</small></span></li>
+<li><b>4-4</b><span>取り込みの共通部分を追加<small>2回取り込んでも増えない</small></span></li>
+<li><b>4-5</b><span>ChatGPTの取り込みを追加<small>実物のファイルで件数が合う</small></span></li>
+<li><b>4-6</b><span>Claudeの取り込みを追加<small>実物のファイルで件数が合う</small></span></li>
+<li><b>4-7</b><span>Geminiの取り込みを追加<small>会話を分けられなければ見送る</small></span></li>
+<li><b>4-8</b><span>接続試験のコードを削除<small>本番に影響しない</small></span></li>
+  </ol>
+</section>
+
+<section class="band">
+  <h2>あなたにお願いする準備</h2>
+  <ul class="rows">
+    <li><b>段階1</b><span>開始の合図だけです。</span></li>
+    <li><b>段階2</b><span>公開の前に、Cloudflareへログインし直してデータベースの権限を許可し、管理画面に入れる人を自分だけに設定します。手順はそのときに案内します。</span></li>
+    <li><b>段階3</b><span>自宅サーバーでClaude Codeにログインします。各サービスの「会話を学習に使う」設定も確認します。</span></li>
+    <li><b>段階4</b><span>各サービスに接続を登録し、会話の書き出しファイルを用意します。ChatGPTは届くまで最大7日かかるため、段階3のうちに申し込むと待たずに済みます。</span></li>
+  </ul>
+</section>
+
+<section class="band tint">
+  <h2>計画が変わるかもしれない点</h2>
+  <ul class="rows">
+    <li><b>ログイン付き接続</b><span>これまでの確認は、ログインなしの簡易版で行いました。つながらないサービスがあれば、PCのAIを書き込み役にします。</span></li>
+    <li><b>ChatGPTとGemini</b><span>今は使えますが、公式の対象に入っていないため、使えなくなる可能性があります。</span></li>
+    <li><b>Geminiの書き出し</b><span>会話ごとに分けられるか、実際のファイルを見るまで分かりません。</span></li>
+    <li><b>Claude Proの利用枠</b><span>編纂係は、普段の作業と同じ枠を使います。足りなければ、処理の量を減らします。</span></li>
+  </ul>
+</section>
+</body>
+</html>

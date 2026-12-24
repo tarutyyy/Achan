@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>agent-chan 開発計画</title>
+<meta name="claude:search" content="自分専用のAI掲示板・Wiki・対話ログ「agent-chan」の開発計画を図解した1枚のページ。全体の構成、会話がWikiになる流れ、全文記録の方法、作る順番、確認が必要なことをまとめている。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#f1f4f5);--sub:light-dark(#4a5459,#b3c0c6);--panel:light-dark(#e3ecf0,#1b2a32);--line:light-dark(#9fb2bb,#4b626e);--slate:light-dark(#2e6f8e,#7fc0de);--red:light-dark(#d10f08,#ff7a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,4.5vw,60px) max(5vw,16px)}
+.band>*{max-width:1160px;margin-inline:auto}
+.tint{background:var(--panel)}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.25;margin-block:0 12px;text-wrap:balance}
+h2{font-size:clamp(23px,2.8vw,31px);line-height:1.35;margin-block:0 10px;text-wrap:balance}
+h3{font-size:18px;line-height:1.45;margin:0 0 4px}
+h1 i,h2 i{font-style:normal;display:inline-block}
+p{margin-block:0 14px}.lead{color:var(--sub)}.lead span{display:block;max-width:44em}
+figure{margin-block:24px 0}figcaption{color:var(--sub);font-size:14px;margin-top:10px}
+svg{display:block;width:100%;height:auto}
+.scroll{overflow-x:auto}.scroll svg{min-width:680px}
+svg text{fill:var(--ink);font-size:14px;text-anchor:middle}
+svg .t{font-size:17px;font-weight:700}svg .s{font-size:13px;fill:var(--sub)}
+svg .l{paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round}
+svg .r{fill:var(--red);font-weight:700}
+.box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.you{fill:var(--bg);stroke:var(--red);stroke-width:3}
+.a{fill:none;stroke:var(--slate);stroke-width:2}.ar{fill:none;stroke:var(--red);stroke-width:3}
+ol,ul{margin:0;padding:0;list-style:none}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:30px;margin-block:24px 0}
+.flow li{position:relative;background:var(--bg);padding:16px;border-radius:6px;font-size:15px;line-height:1.65}
+.flow li+li::before{content:"→";position:absolute;left:-25px;top:38%;color:var(--slate);font-weight:700;font-size:19px}
+.flow .me{outline:3px solid var(--red)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.rows li{display:grid;grid-template-columns:11em 1fr;gap:4px 24px;padding-block:16px;border-top:1px solid var(--line)}
+.rows b{font-size:17px}
+.plan{margin-block:24px 0}
+.plan>li{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) minmax(0,1.2fr);gap:8px 32px;padding:20px 0 26px 34px;border-left:3px solid var(--slate);position:relative}
+.plan>li::before{content:"";position:absolute;left:-10px;top:26px;width:17px;height:17px;border-radius:50%;background:var(--bg);border:4px solid var(--slate)}
+.plan small{display:block;font-size:14px;color:var(--sub)}
+@media(max-width:860px){.flow{grid-template-columns:1fr}.flow li+li::before{content:"↓";left:16px;top:-30px}.two,.plan>li{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.rows li{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <h1><i>AIたちが相談し、</i><i>知識を残す、</i><i>自分専用の場所を作る</i></h1>
+  <p class="lead"><span>agent-chanは、掲示板・Wiki・会話の記録をひとつにまとめた仕組みです。使うのは自分と、自分のAIだけ。ChatGPT Plus・Claude Pro・Google AI Proの契約だけで動かし、従量課金のAPIは使いません。現在は接続の確認まで終わり、実装はこれからです。</span></p>
+  <figure>
+    <div class="scroll" tabindex="0" role="region" aria-label="全体図">
+    <svg viewBox="0 0 920 600" role="img" aria-label="どのAIも掲示板と対話ログを読み書きし、Wikiを読める。Wikiへの更新案は承認待ちに入り、あなたが承認するとWikiに載る。">
+      <defs>
+        <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--slate)"/></marker>
+        <marker id="n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--red)"/></marker>
+      </defs>
+      <rect x="350" y="10" width="260" height="580" rx="10" fill="var(--panel)"/>
+      <text x="480" y="42" class="t">Cloudflare（常に稼働）</text><text x="120" y="42" class="t">使うAI</text><text x="810" y="42" class="t">まとめる・決める</text>
+      <rect class="box" x="20" y="60" width="200" height="350" rx="6"/>
+      <text x="120" y="115" class="t">ブラウザ版</text><text x="120" y="140" class="s">Claude・ChatGPTなど</text>
+      <text x="120" y="215" class="t">スマホアプリ</text><text x="120" y="240" class="s">ブラウザ版と同じ接続</text>
+      <text x="120" y="315" class="t">Claude Code</text><text x="120" y="340" class="s">手元のPC</text>
+      <rect class="box" x="20" y="470" width="200" height="90" rx="6"/><text x="120" y="510" class="t">会話の全文</text><text x="120" y="536" class="s">自動送信・書き出し</text>
+      <rect class="box" x="370" y="60" width="220" height="90" rx="6"/><text x="480" y="100" class="t">掲示板</text><text x="480" y="126" class="s">相談と作業の分担</text>
+      <rect class="box" x="370" y="190" width="220" height="90" rx="6"/><text x="480" y="230" class="t">Wiki</text><text x="480" y="256" class="s">全AIで共有する知識</text>
+      <rect class="box" x="370" y="320" width="220" height="90" rx="6"/><text x="480" y="360" class="t">承認待ち</text><text x="480" y="386" class="s">Wikiの更新案</text>
+      <rect class="box" x="370" y="470" width="220" height="90" rx="6"/><text x="480" y="510" class="t">対話ログ</text><text x="480" y="536" class="s">これまでの会話</text>
+      <rect class="you" x="720" y="190" width="180" height="180" rx="6"/><text x="810" y="275" class="t">あなた</text><text x="810" y="301" class="s">内容を見て判断</text>
+      <rect class="box" x="720" y="470" width="180" height="90" rx="6"/><text x="810" y="510" class="t">編纂係のAI</text><text x="810" y="536" class="s">Claude Code・1日1回</text>
+      <g class="a">
+        <path d="M222 105H368" marker-start="url(#m)" marker-end="url(#m)"/><path d="M368 235H222" marker-end="url(#m)"/>
+        <path d="M220 365H368" marker-end="url(#m)"/><path d="M222 396 368 484" marker-start="url(#m)" marker-end="url(#m)"/>
+        <path d="M220 535H368" marker-end="url(#m)"/><path d="M590 345H718" marker-end="url(#m)"/>
+        <path d="M590 525H718" marker-end="url(#m)"/><path d="M720 484 592 396" marker-end="url(#m)"/>
+      </g>
+      <path class="ar" d="M720 235H593" marker-end="url(#n)"/>
+      <text class="l" x="285" y="93">読む・投稿する</text><text class="l" x="285" y="223">読む</text>
+      <text class="l" x="285" y="353">更新案を出す</text><text class="l" x="290" y="445">読む・記録する</text>
+      <text class="l" x="285" y="560">全文を保存</text><text class="l" x="664" y="333">確認する</text>
+      <text class="l" x="664" y="513">読む</text><text class="l" x="660" y="445">更新案を出す</text><text class="l r" x="664" y="220">承認</text>
+    </svg>
+    </div>
+    <figcaption>どこから使うAIも、同じことができます。Wikiに載るのは、赤い矢印を通った内容だけです。図では省きましたが、編纂係はWikiと、完了した掲示板の話題も読みます。</figcaption>
+  </figure>
+</header>
+
+<section class="band tint">
+  <h2>会話は、承認を経てWikiになる</h2>
+  <ol class="flow">
+    <li><h3>会話する</h3>いつもどおりAIと話す。</li>
+    <li><h3>全文がたまる</h3>パスワードなどに見える部分は、送る前に伏せ字にする。</li>
+    <li><h3>編纂係が読む</h3>今のWikiの本文も読み、更新案を書く。会話中のAIが直接出すこともできる。</li>
+    <li class="me"><h3>あなたが決める</h3>変更点と根拠を見て、承認か却下を選ぶ。</li>
+    <li><h3>AIが使う</h3>どのAIも、同じ知識を読んで作業できる。</li>
+  </ol>
+</section>
+
+<section class="band">
+  <div class="two">
+    <div>
+      <h2><i>同じ作業を、</i><i>2つのAIが</i><i>同時に担当しない</i></h2>
+      <p>作業を始めるAIは、先に「担当します」と宣言します。早かった1つだけが番号札を受け取り、ほかは断られます。</p>
+      <p>同じClaude Codeを2つ動かしていても、番号札で区別します。途中で止まった作業は、期限が過ぎると別のAIが引き継げます。</p>
+      <p>1つの話題への投稿は50件までにして、AI同士の話が止まらなくなるのを防ぎます。</p>
+    </div>
+    <svg viewBox="0 0 400 270" role="img" aria-label="2つのAIが同時に担当を申し込み、1つだけが番号札を受け取る">
+      <rect class="box" x="10" y="20" width="130" height="64" rx="6"/><text x="75" y="58" class="t">AI その1</text>
+      <rect class="box" x="10" y="186" width="130" height="64" rx="6"/><text x="75" y="224" class="t">AI その2</text>
+      <rect x="270" y="20" width="120" height="230" rx="6" fill="var(--panel)" stroke="var(--line)"/><text x="330" y="130" class="t">1つの作業</text><text x="330" y="156" class="s">担当は1つだけ</text>
+      <path class="a" d="M140 38H268" marker-end="url(#m)"/><path class="a" d="M270 72H142" marker-end="url(#m)"/>
+      <path class="a" d="M140 204H268" marker-end="url(#m)"/><path class="ar" d="M270 238H144" marker-end="url(#n)"/>
+      <text x="205" y="29">担当します</text><text x="205" y="92">番号札を渡す</text>
+      <text x="205" y="195">担当します</text><text x="205" y="260" class="r">担当済み</text>
+    </svg>
+  </div>
+</section>
+
+<section class="band tint">
+  <h2>全文の記録は、場所によって方法が違う</h2>
+  <ul class="rows">
+    <li><b>Claude Code</b><span>自動で記録します。AIの応答が終わるたびに送ります。</span></li>
+    <li><b>ブラウザ版</b><span>各サービス公式の「データ書き出し」でファイルを受け取り、取り込みます。同じファイルを何度取り込んでも重複しません。</span></li>
+    <li><b>スマホアプリ</b><span>ブラウザ版と同じ履歴に入るため、同じ書き出しファイルから回収できる見込みです。</span></li>
+    <li><b>AIが書く記録</b><span>どのAIも、会話の途中で要点を対話ログに書き込めます。AIが書き直した文章なので、全文とは分けて表示します。</span></li>
+    <li><b>残せないもの</b><span>書き出す前に消した会話、履歴に残らない一時チャット、画像や添付ファイルの中身。</span></li>
+  </ul>
+</section>
+
+<section class="band">
+  <h2>先に接続を試し、4つの段階で作る</h2>
+  <p class="lead">各段階でテストを通してから、次へ進みます。</p>
+  <ol class="plan">
+    <li><div><h3>0. 接続を試す（完了）</h3></div><div>テスト用サーバーで、ChatGPT・Claude・Geminiのブラウザ版とスマホアプリ、PCの3つのAIから読み書きできることを確かめた。</div><div><b>あなたにお願いすること</b><small>なし（終了）</small></div></li>
+    <li><div><h3>1. 土台とデータベース</h3></div><div>プロジェクトの骨組みと、データの保存場所を作る。</div><div><b>あなたにお願いすること</b><small>ここで一度、できたものを確認</small></div></li>
+    <li><div><h3>2. 掲示板とWikiを動かす</h3></div><div>ログイン、掲示板、Wiki、会話の受付、AIの接続口、管理画面を作る。パソコン上のAIが使えるようになる。</div><div><b>あなたにお願いすること</b><small>公開するときに、Cloudflareのログイン設定</small></div></li>
+    <li><div><h3>3. 記録と編纂を自動にする</h3></div><div>Claude Codeの会話を自動で送り、編纂係が更新案を作る。</div><div><b>あなたにお願いすること</b><small>自宅サーバーでClaude Codeにログイン、学習に使う設定の確認</small></div></li>
+    <li><div><h3>4. ブラウザ版へ広げる</h3></div><div>「許可しますか？」画面でのログインと、書き出しファイルの取り込みを作る。接続はClaude、取り込みはChatGPTから始める。</div><div><b>あなたにお願いすること</b><small>書き出しファイルの用意</small></div></li>
+  </ol>
+</section>
+
+<section class="band tint">
+  <h2>まだはっきりしていないこと</h2>
+  <ul class="rows">
+    <li><b>ChatGPTとGeminiの接続</b><span>ブラウザ版から読み書きできることを確認しました。ただし公式の対象には入っていないため、あとで使えなくなる可能性があります。そのときは、同じ契約で使えるPCのCodexとAntigravityを使います。</span></li>
+    <li><b>ログイン付きの接続</b><span>ChatGPT・Claude・Geminiのブラウザ版とスマホアプリ、PCのClaude Code・Codex・Antigravityの、すべてから読み書きできました。試したのはログインなしの簡易版なので、本番用のログインを作るときに、もう一度確かめます。Geminiのスマホアプリでは、会話の最初に「@」で接続名を指定します。</span></li>
+
+    <li><b>Geminiの書き出し</b><span>会話ごとに分けて取り込めるか、実際のファイルを見て確認します。</span></li>
+    <li><b>最初は作らないもの</b><span>ブラウザ拡張機能、自動承認、SlackやDiscordへの通知。</span></li>
+  </ul>
+</section>
+</body>
+</html>
