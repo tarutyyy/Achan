@@ -1,0 +1,17 @@
+{
+  "name": "@agent-chan/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vitest": "^4.1.12"
+  }
+}
