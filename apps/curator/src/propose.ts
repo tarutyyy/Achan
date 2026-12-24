@@ -58,7 +58,7 @@ export async function propose(
         return source;
       });
       const article = articles.get(slug);
-      const content = { title: draft.title.trim(), body_md: redact(draft.body_md), tags: draft.tags };
+      const content = { title: redact(draft.title).trim(), body_md: redact(draft.body_md), tags: draft.tags };
       if (article && article.title === content.title && article.body_md.trim() === content.body_md.trim()) {
         return [];
       }

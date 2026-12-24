@@ -110,7 +110,7 @@ describe("編纂", () => {
   it("変わっていない案は出さず、鍵のような文字は伏せる", async () => {
     const { hub, submitted } = fakeHub([log(1, "x")]);
     const { runner } = fakeRunner(targets("infra/d1", "infra/new"), {
-      proposals: [draft("infra/d1", { body_md: article.body_md }), draft("infra/new", { body_md: "password=hunter2hunter2" })],
+      proposals: [draft("infra/d1", { body_md: article.body_md }), draft("infra/new", { title: "password=hunter2hunter2", body_md: "password=hunter2hunter2" })],
     });
     await run(hub, runner);
     expect(submitted[0]!.proposals.map((p) => p.target_slug)).toEqual(["infra/new"]);
