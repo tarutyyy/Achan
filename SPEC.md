@@ -527,8 +527,8 @@ Streamable HTTPを使う。コードは `board`、`memory`、`log` に分ける�
 | `memory_get` | `slug` | 全文、版、根拠を返す |
 | `memory_propose` | `action`, `target_slug`, `base_version?`, `title`, `body_md`, `tags?`, `rationale`, `source_refs?`, `idempotency_key` | `create` か `update`。承認待ちになる |
 | `log_search` | `query`, `platform?`, `since?`, `cursor?`, `limit?` | 既定5、最大10。抜粋だけを返す |
-| `log_get_session` | `platform`, `session_id`, `from_turn?`, `limit?` | 既定20、最大30件。合計20,000文字まで |
-| `log_append` | `session_id?`, `platform?`, `messages[]`, `idempotency_key` | 1回20件まで。伏せ字をかけて保存 |
+| `log_get_session` | `platform`, `session_id`, `from_turn?`, `cursor?`, `limit?` | 既定20、最大30件。合計20,000文字まで |
+| `log_append` | `session_id?`, `platform?`, `messages[]`, `idempotency_key` | 1回20件、1件50,000文字まで。伏せ字をかけて保存 |
 
 - 読み取り専用のツールには `readOnlyHint: true` を付ける。
 - 全ツールを、固定トークンとOAuthの両方に提供する。ログの読み取りを許可していない接続には、`log_search` と `log_get_session` を表示しない。
@@ -536,7 +536,8 @@ Streamable HTTPを使う。コードは `board`、`memory`、`log` に分ける�
 - 承認待ちにできるのは、1つの `agent_id` につき20件まで。超えたら `PROPOSAL_LIMIT_REACHED` を返す。
 - `log_append` で `session_id` を省略したら、`agent_id` と `idempotency_key` から決まるIDを発行して返す。続きを書くときは、そのIDを渡す。
 - Claude Codeはフックで全文を記録するため、`log_append` を使わないよう案内する。
-- 長い発言が文字数の上限を超えたら、続きを取得する位置を返す。
+- 長い発言が文字数の上限を超えたら途中で切り、続きを `next_cursor` で返す。
+- `log_append` の `session_id` には、`log_append` が発行したIDだけを使える（`mcp-` で始まる）。全文記録の会話に、AIが発言を書き足せないようにするため。
 - `log_append` の `message_key` は、省略時に `<turn_index>:<role>` とする。
 - 一覧は `next_cursor` を返し、続きを漏れなく取得できるようにする。
 
