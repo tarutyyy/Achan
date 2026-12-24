@@ -1,5 +1,7 @@
 import type { CurationResultInput, Platform, ThreadStatus } from "@agent-chan/shared";
 
+const VERSION = "0.1.0";
+
 export type Log = {
   id: string;
   platform: Platform;
@@ -71,6 +73,10 @@ export class Hub {
 
   submit(result: CurationResultInput) {
     return this.#call<{ proposal_ids: string[] }>("POST", "/curation-results", result);
+  }
+
+  heartbeat(error_code?: string) {
+    return this.#call("POST", "/heartbeat", { version: VERSION, ...(error_code && { error_code }) });
   }
 
   async #call<T>(method: string, path: string, body?: unknown): Promise<T> {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { recordHeartbeat } from "../src/db/logs.ts";
 import { approveProposal, submitProposal } from "../src/db/proposals.ts";
 import { renderMarkdown } from "../src/ui/markdown.ts";
-import { addLogs, addPost, newThread, NOW } from "./helpers.ts";
+import { api, addLogs, addPost, newThread, NOW } from "./helpers.ts";
 import { open } from "./ui-client.ts";
 
 const ATTACK = `<script>alert(1)</script> <img src=x onerror=alert(1)> [押す](javascript:alert(1)) ![絵](https://evil.example/?x=1) "><svg onload=alert(1)>`;
@@ -151,6 +151,18 @@ describe("管理画面", () => {
       expect((await open("/")).text).toContain("形式が変わった");
       await beat(0, "HTTP_503");
       expect((await open("/logs")).text).toContain("HTTP_503");
+    });
+
+    it("編纂係の失敗と、2日続けて動いていないことも知らせる", async () => {
+      expect((await api("ingest", "POST", "/api/internal/heartbeat", { version: "1" })).status).toBe(403);
+      const report = (body: object) => api("curator", "POST", "/api/internal/heartbeat", { version: "1", ...body });
+      expect((await report({ error_code: "LOGIN_REQUIRED" })).status).toBe(200);
+      expect((await open("/")).text).toContain("ログインが切れています");
+      await report({});
+      expect((await open("/")).text).not.toContain("編纂係");
+      expect((await open("/logs")).text).toContain("編纂係");
+      await env.DB.prepare("UPDATE ingest_status SET last_seen_at = ?1").bind(Date.now() - 51 * HOUR).run();
+      expect((await open("/")).text).toContain("編纂係の確認が必要です");
     });
 
     it("ログの画面には、いつも最後の連絡を出す", async () => {

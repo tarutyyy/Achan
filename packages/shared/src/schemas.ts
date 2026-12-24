@@ -145,6 +145,8 @@ export const heartbeatInput = z.strictObject({
   version: text(50),
   error_code: z.string().regex(/^[A-Z0-9_]{1,50}$/).optional(),
 });
+/** 編纂係が動いていることの報告。 */
+export const curatorHeartbeatInput = heartbeatInput.omit({ platform: true });
 export const searchLogsInput = z.strictObject({
   query: searchMemoriesInput.shape.query,
   platform: z.enum(PLATFORMS).optional(),

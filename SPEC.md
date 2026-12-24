@@ -572,6 +572,7 @@ IDを複数受け取るSQLは、D1の変数の数の上限を避けるため、J
 | `GET /memories?cursor=&limit=` | Wikiの見出し一覧（`slug`, `title`, `tags`, `version`）。最大200 |
 | `GET /memories/:slug` | Wikiの全文と版 |
 | `POST /curation-results` | Proposalの登録と処理済みの記録を**1つのbatch**で行う |
+| `POST /heartbeat` | 編纂係の稼働状況と失敗の報告。画面で知らせるのに使う |
 | `POST /logs/archive-ack` | 退避済みログの本文を消す。入力は `{ log_ids }`（最大200件） |
 
 `POST /curation-results` の入力:
@@ -661,7 +662,7 @@ pnpm importer <ファイル> --platform chatgpt|claude|gemini [--dry-run] [--cur
 自宅サーバーで1日1回、または手動（`pnpm curator [--dry-run]`）で動かす。ロックファイルで二重起動を防ぐ。
 
 1. 未処理ログ50件と、未編纂の完了スレ10件を取得する。
-2. ログを `./data/archive/YYYY-MM-DD.jsonl` に退避する。IDで重複を除く。
+2. ログを `./data/archive/YYYY-MM-DD.jsonl` に退避する。日付はHubが受け取った日（日本時間）とし、IDで重複を除く。
 3. **1回目の推論**（`claude -p`）: Wikiの見出し一覧と材料を渡し、更新対象のslugと新規作成の候補を選ばせる。
 4. 更新対象の記事の**全文と版**を取得する。
 5. **2回目の推論**（`claude -p`）: 記事の全文と材料を渡し、Proposalを作らせる。更新では、変更しない部分を残すよう指示する。
@@ -672,7 +673,10 @@ pnpm importer <ファイル> --platform chatgpt|claude|gemini [--dry-run] [--cur
 - 7より前に失敗した場合は処理済みにせず、次回やり直す。
 - 本文が元の半分以下になる更新には、承認画面で警告を出す。
 - `--dry-run` は退避、登録、処理済みの記録を行わず、結果だけを表示する。
+- 1回の推論に渡す材料は約10万文字まで、1つの発言は約2万文字までに短くする。入りきらない分は次の回に残す。
+- 根拠は `L1` のような短い番号で答えさせ、本当のIDへの置き換えは編纂係が行う。決まりに合わない答えは、理由を添えて1回だけ聞き直す。
 - 利用枠を使い切った場合は、処理済みにせず終了し、次回に回す。
+- 失敗の理由と、2日続けて動いていないことを、管理画面で知らせる。
 - 推論の処理は差し替えられる形にする。Phase 1ではClaude Codeだけを実装する。
 
 ### 10.1 Claude Codeの呼び出し方

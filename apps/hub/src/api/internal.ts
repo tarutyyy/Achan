@@ -1,6 +1,7 @@
 import {
   archiveAckInput,
   curationResultInput,
+  curatorHeartbeatInput,
   getMemoryInput,
   listMemoriesInput,
   uncuratedThreadsInput,
@@ -8,7 +9,7 @@ import {
 } from "@agent-chan/shared";
 import { Hono } from "hono";
 import { applyCuration, listUncuratedThreads } from "../db/curation.ts";
-import { archiveLogs, listUnprocessedLogs } from "../db/logs.ts";
+import { archiveLogs, CURATOR, listUnprocessedLogs, recordHeartbeat } from "../db/logs.ts";
 import { getMemory, listMemories } from "../db/memories.ts";
 import type { TokenEnv } from "../middleware/token.ts";
 import { parseInput, readBody, readQuery } from "./input.ts";
@@ -32,6 +33,11 @@ export const internal = new Hono<TokenEnv>()
   .post("/curation-results", async (c) => {
     const input = await readBody(c, curationResultInput);
     return c.json(await applyCuration(c.env.DB, c.get("principal").agent_id, input, Date.now()));
+  })
+  .post("/heartbeat", async (c) => {
+    const input = await readBody(c, curatorHeartbeatInput);
+    await recordHeartbeat(c.env.DB, CURATOR, { ...input, platform: "other" }, Date.now());
+    return c.json({ ok: true });
   })
   .post("/logs/archive-ack", async (c) => {
     const { log_ids } = await readBody(c, archiveAckInput);

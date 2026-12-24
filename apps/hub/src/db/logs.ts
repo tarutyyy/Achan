@@ -176,6 +176,9 @@ export async function archiveLogs(db: D1Database, ids: string[], now: number): P
   return results.length;
 }
 
+/** 編纂係の稼働状況を、記録元と同じ表に入れるときの名前。 */
+export const CURATOR = "curator";
+
 export async function recordHeartbeat(
   db: D1Database,
   agentId: string,
@@ -417,6 +420,8 @@ export type IngestStatus = {
 
 const HOUR_MS = 60 * 60_000;
 const SILENT_MS = 7 * 24 * HOUR_MS;
+/** 編纂係は1日1回動く。1回の失敗では騒がず、2日続けて来なければ知らせる。 */
+const CURATOR_SILENT_MS = 50 * HOUR_MS;
 
 /**
  * 記録元の状況を返す。
@@ -434,7 +439,7 @@ export async function listIngestStatus(db: D1Database, now: number): Promise<Ing
     ...status,
     is_stopped:
       status.error_code !== null ||
-      status.last_seen_at < now - SILENT_MS ||
+      status.last_seen_at < now - (status.agent_id === CURATOR ? CURATOR_SILENT_MS : SILENT_MS) ||
       // 使い始めたばかりなら、まだ応答が終わっていないだけかもしれない
       (used_at !== null && used_at > status.last_seen_at + HOUR_MS && used_at < now - HOUR_MS),
   }));

@@ -11,6 +11,8 @@
     "test": "pnpm -r --workspace-concurrency=1 test",
     "check": "pnpm typecheck && pnpm test",
     "hook:install": "pnpm --filter @agent-chan/claude-code-hook hook:install",
-    "hook:uninstall": "pnpm --filter @agent-chan/claude-code-hook hook:uninstall"
+    "hook:uninstall": "pnpm --filter @agent-chan/claude-code-hook hook:uninstall",
+    "curator": "pnpm -s --filter @agent-chan/curator curator",
+    "curator:install": "pnpm -s --filter @agent-chan/curator curator:install"
   }
 }

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "curator": "node src/main.ts",
+    "curator:install": "node scripts/install.ts"
   },
   "dependencies": {
     "@agent-chan/shared": "workspace:*",
