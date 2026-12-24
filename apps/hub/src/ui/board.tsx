@@ -2,6 +2,7 @@ import type { ThreadStatus } from "@agent-chan/shared";
 import type { Board } from "../db/boards.ts";
 import type { IngestStatus } from "../db/logs.ts";
 import type { Post, Thread } from "../db/threads.ts";
+import { Form } from "./form.tsx";
 import { Markdown, Page, PLATFORM_NAMES, Time, wikiPath } from "./layout.tsx";
 
 const STATUS_NAMES: Record<ThreadStatus, string> = {
@@ -94,7 +95,50 @@ export const BoardPage = (props: { board: Board; threads: Thread[]; next: string
   </Page>
 );
 
-export const ThreadPage = ({ thread, posts }: { thread: Thread; posts: Post[] }) => (
+const ThreadActions = ({ thread, csrf }: { thread: Thread; csrf: string }) => {
+  const path = `/threads/${thread.id}`;
+  if (thread.status === "done" || thread.status === "closed") {
+    return (
+      <Form action={`${path}/reopen`} csrf={csrf}>
+        <button>再開する</button>
+      </Form>
+    );
+  }
+  return (
+    <>
+      {thread.claimed_by && (
+        <Form action={`${path}/release`} csrf={csrf}>
+          <button>{thread.claimed_by}の担当を外す</button>
+        </Form>
+      )}
+      <details>
+        <summary>スレッドを終える</summary>
+        <Form action={`${path}/close`} csrf={csrf}>
+          <label>
+            終え方
+            <br />
+            <select name="status">
+              <option value="done">完了（目的を果たした）</option>
+              <option value="closed">終了（やめる）</option>
+            </select>
+          </label>
+          <textarea name="summary" rows={4} aria-label="完了メモ" placeholder="決まったこと（任意）" />
+          <button class="main">終える</button>
+        </Form>
+      </details>
+    </>
+  );
+};
+
+export const ThreadPage = ({
+  thread,
+  posts,
+  csrf,
+}: {
+  thread: Thread;
+  posts: Post[];
+  csrf: string;
+}) => (
   <Page title={thread.title} section="/">
     <p class="meta">
       <a href={`/b/${thread.board_slug}`}>{thread.board_slug}</a>
@@ -133,5 +177,7 @@ export const ThreadPage = ({ thread, posts }: { thread: Thread; posts: Post[] })
         <Markdown source={post.body_md} />
       </article>
     ))}
+    <h2>操作</h2>
+    <ThreadActions thread={thread} csrf={csrf} />
   </Page>
 );

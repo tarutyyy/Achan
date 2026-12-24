@@ -28,7 +28,7 @@ import { admin } from "./admin.ts";
 import { BoardPage, HomePage, ThreadPage } from "./board.tsx";
 import { describe, errorPage } from "./error.tsx";
 import { sessionPath } from "./layout.tsx";
-import { LogListPage, LogSessionPage } from "./logs.tsx";
+import { LogDeletePage, LogListPage, LogSessionPage } from "./logs.tsx";
 import { ProposalListPage, ProposalPage } from "./proposals.tsx";
 import { STYLE } from "./style.ts";
 import { WikiListPage, WikiPage } from "./wiki.tsx";
@@ -92,7 +92,7 @@ ui.get("/t/:id", async (c) => {
   // 上限の50件に、完了メモの1件を足した数まで1画面に出す
   const all = { ...input, limit: LIMITS.postsPerThread + 1 };
   const { thread, posts } = await getThread(c.env.DB, all, Date.now());
-  return c.html(<ThreadPage thread={thread} posts={posts} />);
+  return c.html(<ThreadPage thread={thread} posts={posts} csrf={c.get("csrf")} />);
 });
 
 ui.get("/wiki", async (c) => {
@@ -165,6 +165,14 @@ ui.get("/logs/:platform/:session", async (c) => {
     limit: LIMITS.logSession.max,
   });
   return c.html(<LogSessionPage session={await getLogSession(c.env.DB, input)} />);
+});
+
+ui.get("/logs/:platform/:session/delete", async (c) => {
+  const { platform, session: session_id } = c.req.param();
+  const input = parseInput(getLogSessionInput, { platform, session_id, limit: 1 });
+  const { session_title } = await getLogSession(c.env.DB, input);
+  const props = { platform: input.platform, sessionId: session_id, title: session_title };
+  return c.html(<LogDeletePage {...props} csrf={c.get("csrf")} />);
 });
 
 /** 根拠のIDから、元の画面へ移る。 */

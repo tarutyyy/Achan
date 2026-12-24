@@ -1,5 +1,6 @@
 import { type Platform, PLATFORMS } from "@agent-chan/shared";
 import type { getLogSession, listLogSessions, LogSource, searchLogs } from "../db/logs.ts";
+import { Form } from "./form.tsx";
 import { Markdown, Page, PLATFORM_NAMES, sessionPath, Time } from "./layout.tsx";
 
 type Hits = Awaited<ReturnType<typeof searchLogs>>["logs"];
@@ -107,6 +108,34 @@ export const LogSessionPage = ({
       {session.next_cursor && (
         <a href={`${path}?cursor=${encodeURIComponent(session.next_cursor)}`}>続きを読む</a>
       )}
+      <h2>操作</h2>
+      <a href={`${path}/delete`}>この会話を削除する</a>
     </Page>
   );
 };
+
+export const LogDeletePage = (props: {
+  platform: Platform;
+  sessionId: string;
+  title: string | null;
+  csrf: string;
+}) => (
+  <Page title="会話の削除" section="/logs">
+    <h1>この会話を削除しますか？</h1>
+    <p>
+      {PLATFORM_NAMES[props.platform]} ・ {props.title ?? props.sessionId}
+    </p>
+    <ul>
+      <li>本文と題名を消します。画面、検索、編纂に出なくなります。元には戻せません。</li>
+      <li>この会話の続きが届いても、これからは保存しません。</li>
+      <li>すでにWikiや投稿に書かれた内容は消えません。</li>
+      <li>自宅サーバーに退避した記録は消えません。Cloudflareの復元用の控えには、最大30日残ります。</li>
+    </ul>
+    <Form action="/logs/delete-session" csrf={props.csrf}>
+      <input type="hidden" name="platform" value={props.platform} />
+      <input type="hidden" name="session_id" value={props.sessionId} />
+      <button class="danger">削除する</button>
+      <a href={sessionPath(props.platform, props.sessionId)}>やめる</a>
+    </Form>
+  </Page>
+);

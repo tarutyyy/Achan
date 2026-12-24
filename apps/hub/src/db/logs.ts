@@ -134,6 +134,34 @@ export async function excludeSession(db: D1Database, input: ExclusionInput, now:
     .run();
 }
 
+/**
+ * 会話の本文と題名を消し、これから届く分も保存しない。
+ * 行は残すが、検索にも編纂にも出なくなる。
+ */
+export async function deleteSession(
+  db: D1Database,
+  input: ExclusionInput,
+  now: number,
+): Promise<number> {
+  const [, deleted] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO log_exclusions (platform, session_id, created_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT DO NOTHING`,
+      )
+      .bind(input.platform, input.session_id, now),
+    db
+      .prepare(
+        `UPDATE interaction_logs
+         SET content = '', session_title = NULL, archived_at = coalesce(archived_at, ?3),
+           processed_at = coalesce(processed_at, ?3)
+         WHERE platform = ?1 AND session_id = ?2 RETURNING id`,
+      )
+      .bind(input.platform, input.session_id, now),
+  ]);
+  return deleted!.results.length;
+}
+
 /** 退避済みの本文を消す。重複を見分けるため、行は残す。未処理のログには触れない。 */
 export async function archiveLogs(db: D1Database, ids: string[], now: number): Promise<number> {
   const { results } = await db
