@@ -8,7 +8,7 @@
 
 1. 公開先は `https://agent-chan.tarutyyy.boo` とする（2026-12-24決定、設定済み）。
 2. **オーナー**: `pnpm wrangler login --scopes account:read user:read workers:write workers_scripts:write workers_routes:write d1:write zone:read` で、公開に必要な権限だけを許可する。
-3. `pnpm wrangler d1 create agent-chan` を実行し、表示されたIDを `wrangler.jsonc` の `database_id` に書いてcommitする。
+3. `pnpm wrangler d1 create agent-chan` を実行し、表示されたIDを `wrangler.jsonc` の `database_id` に書いてcommitする。（2026-12-24実施済み）
 4. **オーナー**: CloudflareのZero Trustで、アプリケーション（Self-hosted）を作る。
    - 対象: `agent-chan.tarutyyy.boo` の全体（パスは空）
    - ポリシー: Allow。条件は自分のメールアドレスだけ

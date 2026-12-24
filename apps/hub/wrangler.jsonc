@@ -15,8 +15,7 @@
     {
       "binding": "DB",
       "database_name": "agent-chan",
-      // 仮の値。最初の公開でデータベースを作り、そのIDに替える
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "4ddc3634-c6c3-4a69-9b90-9fef98af743f",
       "migrations_dir": "migrations"
     }
   ]
