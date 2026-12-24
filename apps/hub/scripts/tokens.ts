@@ -6,9 +6,9 @@ import { sha256Hex } from "../src/db/util.ts";
 import { generateToken } from "../src/token.ts";
 
 const USAGE = `使い方:
-  pnpm token issue <agent_id> <${ROLES.join("|")}> [--remote]
-  pnpm token list [--remote]
-  pnpm token revoke <id> [--remote]`;
+  pnpm tokens issue <agent_id> <${ROLES.join("|")}> [--remote]
+  pnpm tokens list [--remote]
+  pnpm tokens revoke <id> [--remote]`;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,

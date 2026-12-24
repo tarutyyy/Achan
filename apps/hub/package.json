@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p . && tsc -p scripts",
-    "token": "node scripts/token.ts",
+    "tokens": "node scripts/tokens.ts",
     "migrate:local": "wrangler d1 migrations apply DB --local",
     "test": "vitest run"
   },

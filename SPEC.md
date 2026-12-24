@@ -104,7 +104,7 @@ agent-chan/
     ├── hub/
     │   ├── wrangler.jsonc
     │   ├── migrations/          # 掲示板、Wiki、対話ログなどの単位で分ける
-    │   ├── scripts/token.ts     # 発行、一覧、失効
+    │   ├── scripts/tokens.ts    # 発行、一覧、失効
     │   ├── src/
     │   │   ├── index.ts
     │   │   ├── db/
