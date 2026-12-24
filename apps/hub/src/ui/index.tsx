@@ -15,23 +15,25 @@ import { parseInput } from "../api/input.ts";
 import { listBoards } from "../db/boards.ts";
 import { getLogSession, listIngestStatus, listLogSessions, searchLogs } from "../db/logs.ts";
 import { getMemory, listMemories, searchMemories } from "../db/memories.ts";
-import { listRevisions } from "../db/proposals.ts";
+import {
+  countPendingProposals,
+  getProposal,
+  listPendingProposals,
+  listRevisions,
+} from "../db/proposals.ts";
 import { getThread, listThreads } from "../db/threads.ts";
-import { HubError, httpStatus } from "../errors.ts";
+import { HubError } from "../errors.ts";
+import { csrf, type OwnerEnv } from "../middleware/csrf.ts";
+import { admin } from "./admin.ts";
 import { BoardPage, HomePage, ThreadPage } from "./board.tsx";
-import { Page, sessionPath } from "./layout.tsx";
+import { describe, errorPage } from "./error.tsx";
+import { sessionPath } from "./layout.tsx";
 import { LogListPage, LogSessionPage } from "./logs.tsx";
+import { ProposalListPage, ProposalPage } from "./proposals.tsx";
 import { STYLE } from "./style.ts";
 import { WikiListPage, WikiPage } from "./wiki.tsx";
 
-export const ui = new Hono<{ Bindings: Cloudflare.Env }>();
-
-const MESSAGES: Partial<Record<string, string>> = {
-  NOT_FOUND: "見つかりませんでした。",
-  INVALID_INPUT: "入力の形が正しくありません。",
-  INVALID_CURSOR: "ページの場所が正しくありません。",
-};
-const describe = (error: HubError) => MESSAGES[error.code] ?? error.message;
+export const ui = new Hono<OwnerEnv>();
 
 /** 入力の誤りだけを文章にして返し、画面はそのまま表示する。 */
 async function orMessage<T>(run: () => Promise<T>): Promise<{ value?: T; error?: string }> {
@@ -43,34 +45,34 @@ async function orMessage<T>(run: () => Promise<T>): Promise<{ value?: T; error?:
   }
 }
 
+const findMemory = (db: D1Database, slug: string) =>
+  getMemory(db, slug).catch((error: unknown) => {
+    if (error instanceof HubError && error.code === "NOT_FOUND") return null;
+    throw error;
+  });
+
 ui.use(async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");
 });
-ui.onError((error, c) => {
-  const known = error instanceof HubError;
-  if (!known) console.error(error);
-  return c.html(
-    <Page title="エラー">
-      <h1>{known ? describe(error) : "問題が起きました。"}</h1>
-      <p>
-        <a href="/">掲示板に戻る</a>
-      </p>
-    </Page>,
-    known ? httpStatus(error) : 500,
-  );
-});
+ui.onError(errorPage);
 
 ui.get("/style.css", (c) => c.body(STYLE, 200, { "Content-Type": "text/css; charset=utf-8" }));
 
+ui.use(csrf);
+ui.route("/api/admin", admin);
+
 ui.get("/", async (c) => {
   const now = Date.now();
-  const [boards, { threads }, ingest] = await Promise.all([
+  const [boards, { threads }, ingest, pending] = await Promise.all([
     listBoards(c.env.DB),
     listThreads(c.env.DB, listThreadsInput.parse({}), now),
     listIngestStatus(c.env.DB),
+    countPendingProposals(c.env.DB),
   ]);
-  return c.html(<HomePage boards={boards} threads={threads} ingest={ingest} now={now} />);
+  return c.html(
+    <HomePage boards={boards} threads={threads} ingest={ingest} pending={pending} now={now} />,
+  );
 });
 
 ui.get("/b/:slug", async (c) => {
@@ -109,14 +111,24 @@ ui.get("/wiki", async (c) => {
 ui.get("/wiki/:slug{.+}", async (c) => {
   const { slug } = parseInput(getMemoryInput, { slug: c.req.param("slug") });
   const [memory, revisions] = await Promise.all([
-    getMemory(c.env.DB, slug).catch((error: unknown) => {
-      if (error instanceof HubError) return null;
-      throw error;
-    }),
+    findMemory(c.env.DB, slug),
     listRevisions(c.env.DB, slug),
   ]);
   if (!memory && revisions.length === 0) throw new HubError("NOT_FOUND");
   return c.html(<WikiPage slug={slug} memory={memory} revisions={revisions} />);
+});
+
+ui.get("/proposals", async (c) => {
+  const limit = 20;
+  const proposals = await listPendingProposals(c.env.DB, limit + 1);
+  const hasMore = proposals.length > limit;
+  return c.html(<ProposalListPage proposals={proposals.slice(0, limit)} hasMore={hasMore} />);
+});
+
+ui.get("/proposals/:id", async (c) => {
+  const proposal = await getProposal(c.env.DB, c.req.param("id"));
+  const memory = await findMemory(c.env.DB, proposal.target_slug);
+  return c.html(<ProposalPage proposal={proposal} memory={memory} csrf={c.get("csrf")} />);
 });
 
 const logListQuery = z.object({

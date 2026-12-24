@@ -21,6 +21,8 @@ app.use(
       frameAncestors: ["'none'"],
     },
     xFrameOptions: "DENY",
+    // no-referrerにすると、自分の画面からの送信でもOriginがnullになる
+    referrerPolicy: "same-origin",
   }),
 );
 

@@ -5,6 +5,7 @@ import { renderMarkdown } from "./markdown.ts";
 const NAV = [
   ["/", "掲示板"],
   ["/wiki", "Wiki"],
+  ["/proposals", "承認"],
   ["/logs", "対話ログ"],
 ] as const;
 

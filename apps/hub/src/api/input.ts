@@ -20,3 +20,6 @@ export function readQuery<T extends z.ZodType>(c: Context, schema: T): z.output<
   const { limit, ...query } = c.req.query();
   return parseInput(schema, limit === undefined ? query : { ...query, limit: Number(limit) });
 }
+
+export const readForm = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> =>
+  parseInput(schema, await c.req.parseBody());

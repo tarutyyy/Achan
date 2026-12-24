@@ -61,9 +61,15 @@ code { font-family: ui-monospace, "Noto Sans Mono CJK JP", monospace; font-size:
 .body blockquote { margin: .6rem 0; padding-left: .9rem; border-left: 3px solid var(--line); color: var(--sub); }
 .body table { display: block; overflow-x: auto; border-collapse: collapse; }
 .body th, .body td { border: 1px solid var(--line); padding: .25rem .6rem; }
+.diff { white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff span { display: block; }
+.diff .add { background: var(--add); }
+.diff .del { background: var(--del); }
+.diff .skip { color: var(--sub); }
 form.search, .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; align-items: end; }
 input, select, textarea, button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: .4rem .7rem; }
 form.search input { flex: 1 1 14rem; min-width: 0; }
+input[type="checkbox"] { padding: 0; accent-color: var(--link); }
 textarea { width: 100%; }
 button { cursor: pointer; }
 button.main { background: var(--link); border-color: var(--link); color: var(--panel); font-weight: 600; }

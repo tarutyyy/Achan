@@ -15,6 +15,7 @@
   "dependencies": {
     "@agent-chan/shared": "workspace:*",
     "@modelcontextprotocol/server": "^2.6.0",
+    "diff": "^9.0.0",
     "hono": "^5.0.5",
     "jose": "^6.3.1",
     "markdown-it": "^15.2.1",

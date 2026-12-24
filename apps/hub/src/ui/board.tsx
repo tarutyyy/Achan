@@ -47,9 +47,15 @@ export const HomePage = (props: {
   boards: Board[];
   threads: Thread[];
   ingest: IngestStatus[];
+  pending: number;
   now: number;
 }) => (
   <Page title="掲示板" section="/">
+    {props.pending > 0 && (
+      <p class="alert">
+        <a href="/proposals">Wikiの提案が{props.pending}件、承認を待っています</a>
+      </p>
+    )}
     {props.ingest
       .filter((status) => isStopped(status, props.now))
       .map((status) => (

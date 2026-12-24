@@ -54,6 +54,13 @@ export async function listPendingProposals(db: D1Database, limit: number): Promi
   return results.map(toProposal);
 }
 
+export async function countPendingProposals(db: D1Database): Promise<number> {
+  const count = await db
+    .prepare("SELECT count(*) AS n FROM memory_proposals WHERE status = 'pending'")
+    .first<number>("n");
+  return count ?? 0;
+}
+
 export type SubmitOptions = {
   agent_id: string;
   idempotency_key?: string;
