@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
+import { ingest } from "./api/ingest.ts";
+import { HubError, httpStatus } from "./errors.ts";
 import { handleMcp } from "./mcp/index.ts";
 import { requireOwner } from "./middleware/access.ts";
 import { requireToken, type TokenEnv } from "./middleware/token.ts";
@@ -27,6 +29,7 @@ app.all("/mcp", (c) => handleMcp(c.req.raw, c.env.DB, c.get("principal")));
 app.use("/api/internal/*", requireToken("curator"));
 app.all("/api/internal/*", (c) => c.notFound());
 app.use("/api/ingest/*", requireToken("ingest"));
+app.route("/api/ingest", ingest);
 app.all("/api/ingest/*", (c) => c.notFound());
 
 // 残りはすべてオーナー専用。経路を足し忘れても、外からは見えない
@@ -35,6 +38,9 @@ app.route("/", ui);
 
 app.notFound((c) => c.json({ error: { code: "NOT_FOUND" } }, 404));
 app.onError((error, c) => {
+  if (error instanceof HubError) {
+    return c.json({ error: { code: error.code, message: error.message } }, httpStatus(error));
+  }
   console.error(error);
   return c.json({ error: { code: "INTERNAL" } }, 500);
 });

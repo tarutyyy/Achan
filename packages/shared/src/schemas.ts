@@ -139,6 +139,12 @@ export const exclusionInput = z.strictObject({
   platform: z.enum(PLATFORMS),
   session_id: sessionId,
 });
+/** 記録元が動いていることの報告。失敗したときはerror_codeを付ける。 */
+export const heartbeatInput = z.strictObject({
+  platform: z.enum(PLATFORMS),
+  version: text(50),
+  error_code: z.string().regex(/^[A-Z0-9_]{1,50}$/).optional(),
+});
 export const searchLogsInput = z.strictObject({
   query: searchMemoriesInput.shape.query,
   platform: z.enum(PLATFORMS).optional(),
@@ -202,6 +208,7 @@ export type ProposalInput = z.output<typeof proposalInput>;
 export type ProposeMemoryInput = z.output<typeof proposeMemoryInput>;
 export type IngestLogsInput = z.output<typeof ingestLogsInput>;
 export type ExclusionInput = z.output<typeof exclusionInput>;
+export type HeartbeatInput = z.output<typeof heartbeatInput>;
 export type SearchLogsInput = z.output<typeof searchLogsInput>;
 export type AppendLogInput = z.output<typeof appendLogInput>;
 export type GetLogSessionInput = z.output<typeof getLogSessionInput>;

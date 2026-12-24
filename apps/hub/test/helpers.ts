@@ -5,11 +5,13 @@ import {
   createThreadInput,
   type ListThreadsInput,
   listThreadsInput,
+  type Role,
 } from "@agent-chan/shared";
-import { env } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { type AppendLogsInput, appendLogs } from "../src/db/logs.ts";
 import { createPost } from "../src/db/posts.ts";
 import { createThread, listThreads } from "../src/db/threads.ts";
+import { issueToken } from "../src/db/tokens.ts";
 import { sha256Hex } from "../src/db/util.ts";
 
 export const NOW = 1_800_000_000_000;
@@ -65,4 +67,16 @@ export async function addLogs(
   );
   const session = { platform: "claude_code", source: "hook", session_id: "s1", skip_curation: false } as const;
   return appendLogs(env.DB, { ...session, ...rest, messages }, now);
+}
+
+/** 役割を決めたトークンで、サーバーの窓口を呼ぶ。 */
+export async function api(role: Role, method: "GET" | "POST", path: string, body?: unknown) {
+  const { token } = await issueToken(env.DB, { agent_id: `${role}-1`, role }, NOW);
+  const response = await SELF.fetch(`https://hub.test${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}` },
+    ...(body !== undefined && { body: typeof body === "string" ? body : JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return { status: response.status, body: text.startsWith("{") ? JSON.parse(text) : text };
 }

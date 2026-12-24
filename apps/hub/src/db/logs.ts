@@ -2,6 +2,7 @@ import {
   type AppendLogInput,
   type ExclusionInput,
   type GetLogSessionInput,
+  type HeartbeatInput,
   type IngestLogsInput,
   LIMITS,
   type Platform,
@@ -130,6 +131,26 @@ export async function excludeSession(db: D1Database, input: ExclusionInput, now:
        ON CONFLICT DO NOTHING`,
     )
     .bind(input.platform, input.session_id, now)
+    .run();
+}
+
+export async function recordHeartbeat(
+  db: D1Database,
+  agentId: string,
+  input: HeartbeatInput,
+  now: number,
+) {
+  const errorCode = input.error_code ?? null;
+  await db
+    .prepare(
+      `INSERT INTO ingest_status (agent_id, platform, version, last_seen_at, last_success_at, error_code)
+       VALUES (?1, ?2, ?3, ?4, CASE WHEN ?5 IS NULL THEN ?4 END, ?5)
+       ON CONFLICT (agent_id, platform) DO UPDATE SET
+         version = excluded.version, last_seen_at = excluded.last_seen_at,
+         last_success_at = coalesce(excluded.last_success_at, last_success_at),
+         error_code = excluded.error_code`,
+    )
+    .bind(agentId, input.platform, input.version, now, errorCode)
     .run();
 }
 

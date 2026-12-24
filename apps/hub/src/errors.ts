@@ -25,3 +25,15 @@ export class HubError extends Error {
     this.code = code;
   }
 }
+
+const STATUS: Partial<Record<ErrorCode, 400 | 403 | 404>> = {
+  NOT_FOUND: 404,
+  NOT_ALLOWED: 403,
+  INVALID_INPUT: 400,
+  INVALID_CURSOR: 400,
+  INVALID_REPLY: 400,
+  QUERY_TOO_SHORT: 400,
+};
+
+/** 残りは、今の状態と食い違う操作なので409とする。 */
+export const httpStatus = (error: HubError) => STATUS[error.code] ?? 409;
