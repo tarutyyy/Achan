@@ -4,6 +4,14 @@ import { HubError } from "../errors.ts";
 
 export type ToolContext = { server: McpServer; db: D1Database; principal: Principal };
 
+export const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
+export const WRITES = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
 const text = (value: unknown) => [{ type: "text" as const, text: JSON.stringify(value) }];
 
 /** 結果をJSONの文字で返す。想定外の失敗は、内部の事情を伝えずに記録だけ残す。 */

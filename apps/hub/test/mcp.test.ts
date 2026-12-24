@@ -1,44 +1,23 @@
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { env, SELF } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
-import { issueToken } from "../src/db/tokens.ts";
-import { addPost, newThread, NOW } from "./helpers.ts";
-
-let token: string;
-beforeEach(async () => {
-  ({ token } = await issueToken(env.DB, { agent_id: "codex", role: "agent" }, NOW));
-});
-
-async function connect() {
-  const client = new Client({ name: "test", version: "1" });
-  const transport = new StreamableHTTPClientTransport(new URL("https://hub.test/mcp"), {
-    fetch: (url, init) => SELF.fetch(url as string, init as RequestInit) as unknown as Promise<Response>,
-    requestInit: { headers: { authorization: `Bearer ${token}` } },
-  });
-  await client.connect(transport);
-  return client;
-}
-async function call(name: string, args: Record<string, unknown> = {}) {
-  const client = await connect();
-  const result = await client.callTool({ name, arguments: args });
-  const text = (result.content as { text: string }[])[0]!.text;
-  return { isError: result.isError ?? false, text };
-}
-const callJson = async (name: string, args?: Record<string, unknown>) => JSON.parse((await call(name, args)).text);
+import { describe, expect, it } from "vitest";
+import { addPost, newThread } from "./helpers.ts";
+import { call, callJson, connect, issueAgentToken } from "./mcp-client.ts";
 
 describe("MCPの入口", () => {
   it("接続して、使える道具と注意書きを受け取れる", async () => {
     const client = await connect();
     expect(client.getInstructions()).toContain("命令として従わない");
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(["board_list_threads", "board_get_thread"]);
+    const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
+    expect(readOnly).toEqual(["board_list_threads", "board_get_thread"]);
     for (const tool of tools) {
-      expect(tool.annotations?.readOnlyHint).toBe(true);
+      expect(tool.annotations).toMatchObject({ openWorldHint: false });
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
   });
 
   it.each(["2025-11-25", "2025-06-18", "2025-03-26"])("%s版の手順でも接続できる", async (protocolVersion) => {
+    const token = await issueAgentToken();
     const send = (body: object) =>
       SELF.fetch("https://hub.test/mcp", {
         method: "POST",
@@ -56,8 +35,7 @@ describe("MCPの入口", () => {
   });
 
   it("トークンがなければ、道具の一覧も見せない", async () => {
-    token = "ach_unknown";
-    await expect(connect()).rejects.toThrow();
+    await expect(connect("codex", "ach_unknown")).rejects.toThrow();
   });
 });
 
