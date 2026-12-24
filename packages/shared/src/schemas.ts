@@ -147,6 +147,33 @@ export const searchLogsInput = z.strictObject({
   limit: limit(LIMITS.logSearch),
 });
 
+/** AIが会話の内容を自分で書く。伏せ字とハッシュはサーバーが付ける。 */
+export const appendLogInput = z.strictObject({
+  session_id: sessionId.optional(),
+  platform: z.enum(PLATFORMS).default("other"),
+  session_title: text(LIMITS.titleLength).optional(),
+  messages: z
+    .array(
+      z.strictObject({
+        turn_index: z.int().min(0),
+        role: logRole,
+        content: z.string().min(1).max(LIMITS.appendContentLength),
+        message_key: text(200).optional(),
+        message_at: timestamp.optional(),
+      }),
+    )
+    .min(1)
+    .max(LIMITS.appendMessages),
+  idempotency_key: idempotencyKey,
+});
+export const getLogSessionInput = z.strictObject({
+  platform: z.enum(PLATFORMS),
+  session_id: sessionId,
+  from_turn: z.int().min(0).default(0),
+  cursor: cursor.optional(),
+  limit: limit(LIMITS.logSession),
+});
+
 // 編纂
 export const unprocessedLogsInput = z.strictObject({
   cursor: cursor.optional(),
@@ -176,6 +203,8 @@ export type ProposeMemoryInput = z.output<typeof proposeMemoryInput>;
 export type IngestLogsInput = z.output<typeof ingestLogsInput>;
 export type ExclusionInput = z.output<typeof exclusionInput>;
 export type SearchLogsInput = z.output<typeof searchLogsInput>;
+export type AppendLogInput = z.output<typeof appendLogInput>;
+export type GetLogSessionInput = z.output<typeof getLogSessionInput>;
 export type UnprocessedLogsInput = z.output<typeof unprocessedLogsInput>;
 export type UncuratedThreadsInput = z.output<typeof uncuratedThreadsInput>;
 export type CurationResultInput = z.output<typeof curationResultInput>;

@@ -38,6 +38,7 @@ export const LIMITS = {
   logContentLength: 200_000,
   ingestMessages: 50,
   appendMessages: 20,
+  appendContentLength: 50_000,
   unprocessedLogs: { default: 50, max: 100 },
   uncuratedThreads: { default: 10, max: 20 },
   markLogs: 200,

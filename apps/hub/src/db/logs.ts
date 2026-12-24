@@ -1,13 +1,17 @@
-import type {
-  ExclusionInput,
-  IngestLogsInput,
-  Platform,
-  SearchLogsInput,
-  UnprocessedLogsInput,
+import {
+  type AppendLogInput,
+  type ExclusionInput,
+  type GetLogSessionInput,
+  type IngestLogsInput,
+  LIMITS,
+  type Platform,
+  redact,
+  type SearchLogsInput,
+  type UnprocessedLogsInput,
 } from "@agent-chan/shared";
 import { HubError } from "../errors.ts";
 import { ftsQuery, likePattern, parseQuery, snippet } from "./search.ts";
-import { decodeCursor, paginate, sha256Hex } from "./util.ts";
+import { decodeCursor, encodeCursor, paginate, sha256Hex } from "./util.ts";
 
 export type LogSource = "hook" | "import" | "mcp";
 export type AppendLogsInput = Omit<IngestLogsInput, "source"> & { source: LogSource };
@@ -71,6 +75,51 @@ export async function appendLogs(db: D1Database, input: AppendLogsInput, now: nu
     skipped_count: excluded ? 0 : rest,
     excluded_count: excluded ? rest : 0,
   };
+}
+
+/** AIが自分で書いた記録を保存する。続きを書けるのは、自分が作った会話だけ。 */
+export async function appendAgentLogs(
+  db: D1Database,
+  agentId: string,
+  input: AppendLogInput,
+  now: number,
+) {
+  const prefix = `mcp-${agentId}-`;
+  const sessionId =
+    input.session_id ??
+    prefix + (await sha256Hex(`${agentId}\n${input.idempotency_key}`)).slice(0, 32);
+  if (!sessionId.startsWith(prefix) || !/^[0-9a-f]{32}$/.test(sessionId.slice(prefix.length))) {
+    throw new HubError("NOT_ALLOWED", "session_idには、自分がlog_appendで受け取った値を渡してください");
+  }
+  const messages = await Promise.all(
+    input.messages.map(async ({ message_key, content, ...message }) => {
+      const redacted = redact(content);
+      return {
+        ...message,
+        message_key: message_key ?? `${message.turn_index}:${message.role}`,
+        content: redacted,
+        content_hash: await sha256Hex(redacted),
+        part_index: 0,
+        part_count: 1,
+      };
+    }),
+  );
+  if (new Set(messages.map((message) => message.message_key)).size < messages.length) {
+    throw new HubError("INVALID_INPUT", "同じturn_indexとroleの発言は、1つにまとめるかmessage_keyで区別してください");
+  }
+  const result = await appendLogs(
+    db,
+    {
+      platform: input.platform,
+      source: "mcp",
+      session_id: sessionId,
+      ...(input.session_title && { session_title: redact(input.session_title) }),
+      skip_curation: false,
+      messages,
+    },
+    now,
+  );
+  return { session_id: sessionId, platform: input.platform, ...result };
 }
 
 /** これから届く分を保存しない。保存済みの分は消さない。 */
@@ -180,5 +229,81 @@ export async function listUnprocessedLogs(db: D1Database, input: UnprocessedLogs
       received_at: row.received_at,
     })),
     next_cursor: page.next_cursor,
+  };
+}
+
+type SessionRow = Pick<
+  LogRow,
+  "seq" | "id" | "source" | "session_title" | "turn_index" | "role" | "content" | "message_at"
+> & { length: number };
+
+/**
+ * 1つの会話を順に読む。長い発言は途中で切り、続きの位置をcursorで返す。
+ * 文字数はデータベースに合わせ、絵文字なども1文字と数える。
+ */
+export async function getLogSession(db: D1Database, input: GetLogSessionInput) {
+  let start = { turn: input.from_turn, seq: 0, offset: 0 };
+  if (input.cursor) {
+    const { at, id } = decodeCursor(input.cursor);
+    const match = /^(\d{1,15}):(\d{1,7})$/.exec(id);
+    if (!match) throw new HubError("INVALID_CURSOR");
+    start = { turn: at, seq: Number(match[1]), offset: Number(match[2]) };
+  }
+  const { results: rows } = await db
+    .prepare(
+      `SELECT l.seq, l.id, l.source, l.session_title, l.turn_index, l.role, l.message_at,
+         length(l.content) AS length,
+         substr(l.content, 1 + CASE WHEN l.seq = ?4 THEN ?5 ELSE 0 END, ?6) AS content
+       FROM interaction_logs l
+       WHERE l.platform = ?1 AND l.session_id = ?2 AND l.content <> ''
+         AND (l.turn_index, l.seq) >= (?3, ?4) AND ${IS_LATEST}
+       ORDER BY l.turn_index, l.seq LIMIT ?7`,
+    )
+    .bind(
+      input.platform,
+      input.session_id,
+      start.turn,
+      start.seq,
+      start.offset,
+      LIMITS.logSession.characters,
+      input.limit + 1,
+    )
+    .all<SessionRow>();
+  if (rows.length === 0 && start.turn === 0 && start.seq === 0) throw new HubError("NOT_FOUND");
+
+  let remaining: number = LIMITS.logSession.characters;
+  let next: string | null = null;
+  const messages = [];
+  for (const [index, row] of rows.entries()) {
+    const offset = row.seq === start.seq ? start.offset : 0;
+    const stopAt = (position: number) =>
+      encodeCursor({ at: row.turn_index, id: `${row.seq}:${position}` });
+    if (index === input.limit || remaining === 0) {
+      next = stopAt(offset);
+      break;
+    }
+    const content = [...row.content].slice(0, remaining);
+    remaining -= content.length;
+    const end = offset + content.length;
+    messages.push({
+      id: row.id,
+      source: row.source,
+      turn_index: row.turn_index,
+      role: row.role,
+      message_at: row.message_at,
+      content: content.join(""),
+      truncated: end < row.length,
+    });
+    if (end < row.length) {
+      next = stopAt(end);
+      break;
+    }
+  }
+  return {
+    platform: input.platform,
+    session_id: input.session_id,
+    session_title: rows.find((row) => row.session_title !== null)?.session_title ?? null,
+    messages,
+    next_cursor: next,
   };
 }
