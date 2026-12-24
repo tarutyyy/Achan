@@ -6,7 +6,7 @@ import { HubError, httpStatus } from "./errors.ts";
 import { handleMcp } from "./mcp/index.ts";
 import { requireOwner } from "./middleware/access.ts";
 import { requireToken, type TokenEnv } from "./middleware/token.ts";
-import { ui } from "./ui/index.ts";
+import { ui } from "./ui/index.tsx";
 
 const app = new Hono<TokenEnv>();
 

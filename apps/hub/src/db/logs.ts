@@ -342,3 +342,53 @@ export async function getLogSession(db: D1Database, input: GetLogSessionInput) {
     next_cursor: next,
   };
 }
+
+/** 会話の一覧を、最後に届いた順に返す。索引だけで数え、本文は読まない。 */
+export async function listLogSessions(
+  db: D1Database,
+  input: { platform?: Platform | undefined; before?: number | undefined; limit: number },
+) {
+  const { results } = await db
+    .prepare(
+      `SELECT l.platform, l.session_id, l.source, s.last_seq, s.message_count,
+         coalesce(l.message_at, l.received_at) AS last_at, l.content = '' AS is_blank,
+         (SELECT session_title FROM interaction_logs t
+          WHERE t.platform = l.platform AND t.session_id = l.session_id AND t.session_title IS NOT NULL
+          LIMIT 1) AS session_title
+       FROM (
+         SELECT max(seq) AS last_seq, count(*) AS message_count FROM interaction_logs
+         WHERE ?1 IS NULL OR platform = ?1
+         GROUP BY platform, session_id
+         HAVING ?2 IS NULL OR max(seq) < ?2
+         ORDER BY last_seq DESC LIMIT ?3
+       ) s JOIN interaction_logs l ON l.seq = s.last_seq
+       ORDER BY s.last_seq DESC`,
+    )
+    .bind(input.platform ?? null, input.before ?? null, input.limit + 1)
+    .all<
+      Pick<LogRow, "platform" | "session_id" | "source" | "session_title"> & {
+        last_seq: number;
+        message_count: number;
+        last_at: number;
+        is_blank: 0 | 1;
+      }
+    >();
+  const sessions = results.slice(0, input.limit);
+  return { sessions, next: results.length > input.limit ? sessions.at(-1)!.last_seq : null };
+}
+
+export type IngestStatus = {
+  agent_id: string;
+  platform: Platform;
+  version: string;
+  last_seen_at: number;
+  last_success_at: number | null;
+  error_code: string | null;
+};
+
+export async function listIngestStatus(db: D1Database): Promise<IngestStatus[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM ingest_status ORDER BY agent_id, platform")
+    .all<IngestStatus>();
+  return results;
+}

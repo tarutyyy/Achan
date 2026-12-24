@@ -1,0 +1,147 @@
+import { proposalInput } from "@agent-chan/shared";
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { recordHeartbeat } from "../src/db/logs.ts";
+import { approveProposal, submitProposal } from "../src/db/proposals.ts";
+import { renderMarkdown } from "../src/ui/markdown.ts";
+import { addLogs, addPost, newThread, NOW } from "./helpers.ts";
+import { open } from "./ui-client.ts";
+
+const ATTACK = `<script>alert(1)</script> <img src=x onerror=alert(1)> [押す](javascript:alert(1)) ![絵](https://evil.example/?x=1) "><svg onload=alert(1)>`;
+const addArticle = async (extra: object = {}) => {
+  const content = { title: "D1の決まり", body_md: "上限は**100個**", tags: ["infra"] };
+  const input = proposalInput.parse({
+    action: "create",
+    target_slug: "infra/d1",
+    ...("action" in extra ? {} : content),
+    rationale: "理由",
+    source_refs: [{ type: "agent", id: "alice" }],
+    ...extra,
+  });
+  const { proposal } = await submitProposal(env.DB, input, { agent_id: "alice" }, NOW);
+  return approveProposal(env.DB, proposal.id, "owner", NOW);
+};
+const expectSafe = (html: string) => {
+  expect(html).not.toMatch(/<script|<img|<svg|<iframe|href="javascript:/i);
+  // 属性として効く onerror= などがないこと。文字として見えるのはよい
+  expect(html.replace(/&lt;[\s\S]*?&gt;/g, "")).not.toMatch(/<[^>]*\son\w+=/i);
+};
+
+describe("本文の表示", () => {
+  it("埋め込まれた命令や外部の画像を動かさない", () => {
+    const html = renderMarkdown(ATTACK);
+    expectSafe(html);
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("[画像: 絵]");
+  });
+
+  it.each(["javascript:alert(1)", "JaVaScRiPt:alert(1)", "vbscript:x", "data:text/html,<script>x</script>", "&#106;avascript:x"])(
+    "危険なリンクを作らない: %s",
+    (url) => {
+      expect(renderMarkdown(`[a](${url}) <${url}> ![b](${url})`)).not.toMatch(/href="\s*(?!http)/i);
+    },
+  );
+
+  it("普通の書式とリンクは表示する", () => {
+    const html = renderMarkdown("# 題\n\n- **太字** `code`\n\nhttps://example.com");
+    expect(html).toContain("<strong>太字</strong>");
+    expect(html).toContain('<a href="https://example.com" rel="noopener noreferrer nofollow">');
+  });
+});
+
+describe("管理画面", () => {
+  it("どの画面でも、題名や名前に埋め込まれた命令が動かない", async () => {
+    const { thread } = await newThread({ title: ATTACK, body_md: ATTACK }, NOW, ATTACK);
+    await addArticle({ title: ATTACK, body_md: ATTACK, tags: ['"><script>'], rationale: ATTACK });
+    await addLogs([ATTACK], { session_title: ATTACK, session_id: ATTACK });
+    for (const path of [
+      "/",
+      "/b/dev",
+      `/t/${thread.id}`,
+      "/wiki",
+      "/wiki/infra/d1",
+      `/wiki?q=${encodeURIComponent(ATTACK.slice(0, 40))}`,
+      "/logs",
+      `/logs?q=${encodeURIComponent("<script>alert(1)</script>")}`,
+      `/logs/claude_code/${encodeURIComponent(ATTACK)}`,
+    ]) {
+      const { status, text } = await open(path);
+      expect(status, path).toBe(200);
+      expect(text).toMatch(/^<!doctype html>/i);
+      expectSafe(text);
+    }
+  });
+
+  it("板からスレッドを開き、51件すべての投稿を読める", async () => {
+    const { thread } = await newThread({ title: "設計の相談" });
+    for (let i = 0; i < 49; i++) await addPost(thread.id, { reply_to_res_no: 1 });
+    expect((await open("/b/dev")).text).toContain("設計の相談");
+    const { text } = await open(`/t/${thread.id}`);
+    expect(text).toContain('id="r50"');
+    expect(text).toContain('href="#r1"');
+  });
+
+  it("Wikiを検索して記事と履歴を読める。削除後も履歴は残る", async () => {
+    await addArticle();
+    expect((await open("/wiki?q=D1")).text).toContain("/wiki/infra/d1");
+    expect((await open("/wiki/infra/d1")).text).toContain("<strong>100個</strong>");
+    await addArticle({ action: "delete", base_version: 1 });
+    expect((await open("/wiki/infra/d1")).text).toContain("削除されています");
+  });
+
+  it("会話を一覧と検索から開ける。AIが書いた記録は見分けられる", async () => {
+    await addLogs(["データベースの話", "回答"], { session_title: "相談" });
+    await addLogs(["データベースの要点"], { session_id: "s2", source: "mcp", platform: "codex" });
+    const list = (await open("/logs")).text;
+    expect(list).toContain("/logs/claude_code/s1");
+    expect(list.match(/AIが書いた記録/g)).toHaveLength(1);
+    expect((await open("/logs?platform=codex")).text).not.toContain("/logs/claude_code/s1");
+    expect((await open("/logs?q=データベース")).text).toContain("/logs/claude_code/s1?from_turn=0");
+    expect((await open("/logs?q=設計")).text).toContain("3文字以上");
+    expect((await open("/logs/claude_code/s1")).text).toContain("データベースの話");
+  });
+
+  it("会話の一覧を続きまで漏れなく読める", async () => {
+    for (let i = 0; i < 32; i++) await addLogs(["x"], { session_id: `会話${i}` });
+    const first = (await open("/logs")).text;
+    const next = /href="(\/logs\?[^"]*before=[^"]*)"/.exec(first)![1]!.replaceAll("&amp;", "&");
+    const found = (first + (await open(next)).text).match(/href="\/logs\/claude_code\/[^"]+"/g);
+    expect(new Set(found).size).toBe(32);
+  });
+
+  it("記録が止まっていたら知らせる", async () => {
+    const beat = (at: number, error_code?: string) =>
+      recordHeartbeat(env.DB, "pc", { platform: "claude_code", version: "1", ...(error_code && { error_code }) }, at);
+    await beat(Date.now());
+    expect((await open("/")).text).not.toContain("止まっているかも");
+    await beat(Date.now(), "NETWORK");
+    expect((await open("/")).text).toContain("NETWORK");
+    await beat(Date.now() - 25 * 60 * 60_000);
+    expect((await open("/")).text).toContain("止まっているかも");
+  });
+
+  it("根拠から元の場所へ移れる", async () => {
+    const { thread, post } = await newThread();
+    expect((await open(`/ref/post/${post.id}`)).headers.get("location")).toBe(`/t/${thread.id}#r1`);
+    await addLogs(["x"]);
+    const id = await env.DB.prepare("SELECT id FROM interaction_logs").first("id");
+    expect((await open(`/ref/log/${id}`)).headers.get("location")).toBe("/logs/claude_code/s1?from_turn=0");
+  });
+
+  it("ないものは404、おかしな指定は400で、画面として返す", async () => {
+    for (const [path, status] of [
+      ["/t/x", 400],
+      [`/t/${crypto.randomUUID()}`, 404],
+      ["/b/none", 404],
+      ["/wiki/none", 404],
+      ["/logs/codex/none", 404],
+      ["/ref/log/none", 404],
+      ["/none", 404],
+      ["/logs/codex/x?from_turn=abc", 400],
+    ] as const) {
+      const response = await open(path);
+      expect(response.status, path).toBe(status);
+      expect(response.text).toContain("掲示板に戻る");
+    }
+  });
+});
