@@ -339,7 +339,7 @@ CREATE INDEX idx_proposals_status_created
 
 -- 4. 対話ログ
 CREATE TABLE interaction_logs (
-  seq           INTEGER PRIMARY KEY,      -- FTSの参照先
+  seq           INTEGER PRIMARY KEY,      -- 保存した順。FTSの参照先
   id            TEXT NOT NULL UNIQUE,
   platform      TEXT NOT NULL CHECK (platform IN (
     'gemini_web', 'claude_web', 'chatgpt_web',
@@ -364,7 +364,7 @@ CREATE TABLE interaction_logs (
 );
 
 CREATE INDEX idx_logs_unprocessed
-  ON interaction_logs (received_at, id)
+  ON interaction_logs (seq)
   WHERE processed_at IS NULL AND skip_curation = 0;
 CREATE INDEX idx_logs_session
   ON interaction_logs (platform, session_id, turn_index);
@@ -565,7 +565,7 @@ IDを複数受け取るSQLは、D1の変数の数の上限を避けるため、J
 
 | API | 内容 |
 | :--- | :--- |
-| `GET /unprocessed-logs?cursor=&limit=` | 未処理ログ。既定50、最大100 |
+| `GET /unprocessed-logs?cursor=&limit=` | 未処理ログを保存した順に返す。同じ発言の古い版は含めない。既定50、最大100 |
 | `GET /uncurated-threads?cursor=&limit=` | 未編纂の完了スレと全レス。既定10、最大20 |
 | `GET /memories?cursor=&limit=` | Wikiの見出し一覧（`slug`, `title`, `tags`, `version`）。最大200 |
 | `GET /memories/:slug` | Wikiの全文と版 |
@@ -584,6 +584,7 @@ IDを複数受け取るSQLは、D1の変数の数の上限を避けるため、J
 ```
 
 - `proposals` は空でもよい。各Proposalの `source_refs` は1件以上とし、実在を確認する。
+- 処理済みにしたログの古い版も、あわせて処理済みにする。
 - 対象のログやスレが1件でも処理済みなら、全体を `409` で拒否する。同じ材料からの二重提案を防ぐため。
 - `archive-ack` は `processed_at IS NOT NULL` または `skip_curation = 1` の行だけを対象とする。行は消さず、`content` を空にして `archived_at` を入れる。再取り込み時の重複判定に使うため。Phase 1の既定では呼ばない。
 
