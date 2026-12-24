@@ -59,14 +59,17 @@ export function claudeRunner({ model, command = "claude", onExpiry }: ClaudeOpti
       "--output-format",
       "json",
       "--json-schema",
-      JSON.stringify(z.toJSONSchema(schema)),
+      // Claude Codeは、新しい形式(2020-12)の宣言を受け付けない
+      JSON.stringify(z.toJSONSchema(schema, { target: "draft-7" })),
       "--system-prompt",
       system,
     ];
-    const stdout = await run(command, args, input);
+    const { stdout, stderr } = await run(command, args, input);
 
     const parsed = output.safeParse(parseJson(stdout));
-    if (!parsed.success) throw new CuratorError("CLAUDE_FAILED", "Claude Codeの返答を読めません");
+    if (!parsed.success) {
+      throw new CuratorError("CLAUDE_FAILED", `Claude Codeの返答を読めません: ${stderr.slice(0, 300)}`);
+    }
     const { is_error, structured_output, result, api_error_status, credential_expires_at } = parsed.data;
     const expiry = Date.parse(credential_expires_at ?? "");
     if (expiry) onExpiry?.(expiry);
@@ -89,16 +92,20 @@ function toError(status: number | null | undefined, message: string): CuratorErr
   return new CuratorError("CLAUDE_FAILED", `Claude Codeが失敗しました: ${detail}`);
 }
 
-async function run(command: string, args: string[], input: string): Promise<string> {
+async function run(command: string, args: string[], input: string) {
   // 作業中のフォルダの設定やファイルに影響されないよう、関係のない場所で動かす
-  const child = spawn(command, args, { cwd: tmpdir(), stdio: ["pipe", "pipe", "ignore"], timeout: TIMEOUT_MS });
+  const child = spawn(command, args, { cwd: tmpdir(), stdio: "pipe", timeout: TIMEOUT_MS });
   const failed = new Promise<never>((_, reject) =>
     child.once("error", () => reject(new CuratorError("CLAUDE_FAILED", "claudeを起動できません"))),
   );
   // 材料を読み終える前に終了しても、こちらまで落ちないようにする
   child.stdin.on("error", () => {});
   child.stdin.end(input);
-  return Promise.race([text(child.stdout), failed]);
+  const [stdout, stderr] = await Promise.race([
+    Promise.all([text(child.stdout), text(child.stderr)]),
+    failed,
+  ]);
+  return { stdout, stderr };
 }
 
 function parseJson(value: string): unknown {

@@ -39,6 +39,7 @@ describe("Claude Codeの呼び出し", () => {
     const { args, input, cwd } = call();
     expect(args).toEqual(expect.arrayContaining(["--safe-mode", "--strict-mcp-config", "--no-session-persistence"]));
     expect(args[args.indexOf("--tools") + 1]).toBe("");
+    expect(args[args.indexOf("--json-schema") + 1]).toContain("draft-07");
     expect(args.join(" ")).not.toContain("材料");
     expect(input).toBe("材料");
     expect(cwd).not.toContain("Achan");
