@@ -4,15 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p .",
+    "typecheck": "tsc -p . && tsc -p scripts",
+    "token": "node scripts/token.ts",
+    "migrate:local": "wrangler d1 migrations apply DB --local",
     "test": "vitest run"
   },
   "dependencies": {
-    "@agent-chan/shared": "workspace:*"
+    "@agent-chan/shared": "workspace:*",
+    "hono": "^5.0.5"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^24.19.5",
     "typescript": "7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"

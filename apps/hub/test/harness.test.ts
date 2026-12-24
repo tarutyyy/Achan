@@ -1,4 +1,4 @@
-import { env, SELF } from "cloudflare:test";
+import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 const tableExists = async () =>
@@ -20,9 +20,5 @@ describe("テストの仕組み", () => {
     const insert = env.DB.prepare("INSERT INTO probe VALUES (1)");
     await expect(env.DB.batch([insert, insert])).rejects.toThrow(/UNIQUE/);
     expect(await env.DB.prepare("SELECT count(*) AS c FROM probe").first("c")).toBe(0);
-  });
-
-  it("サーバーは、まだ何も公開しない", async () => {
-    expect((await SELF.fetch("https://hub.test/")).status).toBe(404);
   });
 });
