@@ -202,6 +202,8 @@ export const curationResultInput = z.strictObject({
   proposals: z.array(proposalInput).max(20),
   processed_log_ids: z.array(id).max(LIMITS.markLogs),
   processed_thread_ids: z.array(id).max(LIMITS.markThreads),
+  /** 新しい案に置き換える、自分の承認待ちの案。 */
+  replaced_proposal_ids: z.array(id).max(LIMITS.pendingProposals).default([]),
 });
 export const archiveAckInput = z.strictObject({
   log_ids: z.array(id).min(1).max(LIMITS.markLogs),

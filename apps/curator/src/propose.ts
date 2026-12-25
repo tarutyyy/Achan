@@ -1,8 +1,8 @@
-import { type ProposalInput, proposalInput, redact } from "@agent-chan/shared";
+import { LIMITS, type ProposalInput, proposalInput, redact, type SourceRef } from "@agent-chan/shared";
 import { z } from "zod";
 import { ask, COMMON_RULES } from "./ask.ts";
 import type { Runner } from "./claude.ts";
-import { type Article, CuratorError } from "./hub.ts";
+import { type Article, CuratorError, type Pending } from "./hub.ts";
 import type { Material } from "./material.ts";
 import type { Target } from "./select.ts";
 
@@ -24,6 +24,9 @@ const SYSTEM = `${COMMON_RULES}
 <書く記事>のそれぞれについて、<材料>の知識を加えた記事の全文を書いてください。内容は利用者が確認してから反映されます。
 
 - 「今の内容」がある記事は、変える必要のない部分を一字一句そのまま残す。省略や要約をしない。
+- 「承認待ちの案」がある記事は、今の内容にその案の知識も合わせて、1つの全文にする。あなたの答えが承認待ちの案に置き換わるので、案にしかない知識を落とさない。
+- 承認待ちの案どうしや<材料>と食い違うときは、新しいほうに直す。案は古い順に並んでいる。
+- rationaleには、承認待ちの案との違いではなく、今の内容から何が変わるかを書く。
 - 新しい事実が今の内容と食い違うときは、新しいほうに直し、rationaleに書く。
 - <材料>から確かに言えることだけを書く。AIの推測にすぎないことは書かないか、「未確認」と明記する。
 - 誰の発言や判断かを書くときは「AI」とだけ書かず、<材料>のbyにある名前とモデル名で書く。
@@ -31,23 +34,35 @@ const SYSTEM = `${COMMON_RULES}
 - refsには、根拠にした材料のrefだけを書く。
 - 書くことがなかった記事は、答えに含めない。`;
 
-/** 記事の更新案を作る。版と根拠のIDは、推論に任せずこちらで入れる。 */
+/**
+ * 記事の更新案を作る。版と根拠のIDは、推論に任せずこちらで入れる。
+ * replacedは、新しい案に含めたので取り下げる、自分の承認待ちの案のID。
+ */
 export async function propose(
   runner: Runner,
   targets: Target[],
   articles: Map<string, Article>,
+  pending: Pending[],
   material: Material,
-): Promise<ProposalInput[]> {
+): Promise<{ proposals: ProposalInput[]; replaced: string[] }> {
+  const waiting = Map.groupBy(pending, (p) => p.slug);
   const list = targets.map(({ slug, reason }) => {
     const article = articles.get(slug);
     const now = article && { title: article.title, tags: article.tags, body_md: article.body_md };
-    return JSON.stringify({ slug, 書く理由: reason, 今の内容: now ?? "なし（新しい記事）" });
+    const drafts = waiting.get(slug)?.map(({ title, tags, body_md }) => ({ title, tags, body_md }));
+    return JSON.stringify({
+      slug,
+      書く理由: reason,
+      今の内容: now ?? "なし（新しい記事）",
+      ...(drafts && { 承認待ちの案: drafts }),
+    });
   });
   const input = `<書く記事>\n${list.join("\n")}\n</書く記事>\n\n<材料>\n${material.text}\n</材料>`;
 
   return ask(runner, { system: SYSTEM, input, schema: answer }, ({ proposals }) => {
     const seen = new Set<string>();
-    return proposals.flatMap((draft): ProposalInput[] => {
+    const replaced: string[] = [];
+    const accepted = proposals.flatMap((draft): ProposalInput[] => {
       const { slug, refs } = draft;
       if (!targets.some((target) => target.slug === slug) || seen.has(slug)) {
         throw new CuratorError("BAD_ANSWER", `<書く記事>にないか、重複したslugです: ${slug}`);
@@ -60,18 +75,27 @@ export async function propose(
       });
       const article = articles.get(slug);
       const content = { title: redact(draft.title).trim(), body_md: redact(draft.body_md), tags: draft.tags };
-      if (article && article.title === content.title && article.body_md.trim() === content.body_md.trim()) {
-        return [];
-      }
+      const isSame = (old: { title: string; body_md: string }) =>
+        old.title === content.title && old.body_md.trim() === content.body_md.trim();
+      if (article && isSame(article)) return [];
+      const drafts = waiting.get(slug) ?? [];
+      if (drafts.length === 1 && isSame(drafts[0]!)) return [];
+      const mine = drafts.filter((p) => p.is_mine);
       const parsed = proposalInput.safeParse({
         ...(article ? { action: "update", base_version: article.version } : { action: "create" }),
         target_slug: slug,
         ...content,
         rationale: redact(draft.rationale),
-        source_refs: sources,
+        // 却下で材料を戻すときのために、置き換える案の根拠も引き継ぐ
+        source_refs: uniqueRefs([...sources, ...mine.flatMap((p) => p.source_refs)]),
       });
       if (!parsed.success) throw new CuratorError("BAD_ANSWER", `${slug}: ${z.prettifyError(parsed.error)}`);
+      replaced.push(...mine.map((p) => p.id));
       return [parsed.data];
     });
+    return { proposals: accepted, replaced };
   });
 }
+
+const uniqueRefs = (refs: SourceRef[]) =>
+  [...new Map(refs.map((ref) => [`${ref.type}:${ref.id}`, ref])).values()].slice(0, LIMITS.sourceRefs);

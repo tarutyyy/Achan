@@ -1,7 +1,8 @@
+import { proposalInput } from "@agent-chan/shared";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { closeThread } from "../src/db/claims.ts";
-import { approveProposal, listPendingProposals } from "../src/db/proposals.ts";
+import { approveProposal, getProposal, listPendingProposals, submitProposal } from "../src/db/proposals.ts";
 import { addLogs, api, count, newThread, NOW } from "./helpers.ts";
 
 const get = (path: string) => api("curator", "GET", `/api/internal${path}`);
@@ -51,6 +52,36 @@ describe("編纂係の窓口", () => {
     await post("/curation-results", body);
     expect(await post("/curation-results", body)).toMatchObject({ status: 409, body: { error: { code: "ALREADY_PROCESSED" } } });
     expect(await count("memory_proposals")).toBe(1);
+  });
+
+  it("自分の承認待ちの案を、新しい案に置き換える", async () => {
+    await addLogs(["質問", "続き"]);
+    const [first, second] = await unprocessed();
+    const old = (await post("/curation-results", result([first!.id]))).body.proposal_ids[0];
+    expect((await get("/pending-proposals")).body.proposals).toMatchObject([
+      { id: old, slug: "infra/d1", body_md: "決まり", source_refs: [{ id: first!.id }], is_mine: true },
+    ]);
+    const { body } = await post("/curation-results", result([second!.id], { replaced_proposal_ids: [old] }));
+    expect((await listPendingProposals(env.DB, 10)).map((p) => p.id)).toEqual(body.proposal_ids);
+    expect(await getProposal(env.DB, old)).toMatchObject({ status: "rejected", review_note: "新しい案に置き換えました" });
+  });
+
+  it("審査が済んだ案や、ほかのAIの案は置き換えられず、何も登録しない", async () => {
+    await addLogs(["質問", "続き"]);
+    const [first, second] = await unprocessed();
+    const reviewed = (await post("/curation-results", result([first!.id]))).body.proposal_ids[0];
+    await approveProposal(env.DB, reviewed, "owner", NOW);
+    const input = proposalInput.parse({ ...result([first!.id]).proposals[0], target_slug: "infra/x" });
+    const { proposal: other } = await submitProposal(env.DB, input, { agent_id: "alice" }, NOW);
+    expect((await get("/pending-proposals")).body.proposals).toMatchObject([{ id: other.id, is_mine: false }]);
+    for (const id of [reviewed, other.id]) {
+      const response = await post("/curation-results", result([second!.id], { replaced_proposal_ids: [id] }));
+      expect(response).toMatchObject({ status: 409, body: { error: { code: "ALREADY_PROCESSED" } } });
+    }
+    expect(await getProposal(env.DB, reviewed)).toMatchObject({ status: "approved" });
+    expect(await getProposal(env.DB, other.id)).toMatchObject({ status: "pending" });
+    expect(await count("memory_proposals")).toBe(2);
+    expect(await unprocessed()).toHaveLength(1);
   });
 
   it("1件でも決まりに合わなければ、何も登録しない", async () => {

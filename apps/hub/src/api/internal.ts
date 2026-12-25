@@ -3,6 +3,7 @@ import {
   curationResultInput,
   curatorHeartbeatInput,
   getMemoryInput,
+  LIMITS,
   listMemoriesInput,
   uncuratedThreadsInput,
   unprocessedLogsInput,
@@ -11,6 +12,7 @@ import { Hono } from "hono";
 import { applyCuration, listUncuratedThreads } from "../db/curation.ts";
 import { archiveLogs, CURATOR, listUnprocessedLogs, recordHeartbeat } from "../db/logs.ts";
 import { getMemory, listMemories } from "../db/memories.ts";
+import { listPendingProposals } from "../db/proposals.ts";
 import type { TokenEnv } from "../middleware/token.ts";
 import { parseInput, readBody, readQuery } from "./input.ts";
 
@@ -29,6 +31,26 @@ export const internal = new Hono<TokenEnv>()
   .get("/memories/:slug{.+}", async (c) => {
     const { slug } = parseInput(getMemoryInput, { slug: c.req.param("slug") });
     return c.json(await getMemory(c.env.DB, slug));
+  })
+  .get("/pending-proposals", async (c) => {
+    const { agent_id } = c.get("principal");
+    const pending = await listPendingProposals(c.env.DB, LIMITS.pendingProposals);
+    return c.json({
+      proposals: pending.flatMap((p) =>
+        p.action === "delete"
+          ? []
+          : {
+              id: p.id,
+              slug: p.target_slug,
+              title: p.proposed_title,
+              body_md: p.proposed_body_md,
+              tags: p.proposed_tags,
+              source_refs: p.source_refs,
+              // ほかのAIの案は、読めるが置き換えられない
+              is_mine: p.created_by === agent_id,
+            },
+      ),
+    });
   })
   .post("/curation-results", async (c) => {
     const input = await readBody(c, curationResultInput);

@@ -1,4 +1,4 @@
-import type { Log, Thread } from "../src/hub.ts";
+import type { Log, Pending, Thread } from "../src/hub.ts";
 
 export const log = (n: number, content: string, extra: Partial<Log> = {}): Log => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -23,4 +23,15 @@ export const thread = (n: number, bodies: string[]): Thread => ({
   title: `スレッド${n}`,
   status: "done",
   posts: bodies.map((body_md, i) => ({ id: `p${n}-${i}`, res_no: i + 1, author_agent_id: "codex", body_md })),
+});
+
+export const pending = (n: number, slug: string, extra: Partial<Pending> = {}): Pending => ({
+  id: `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+  slug,
+  title: `案${n}`,
+  body_md: `案${n}の知識`,
+  tags: [],
+  source_refs: [{ type: "log", id: log(90 + n, "").id }],
+  is_mine: true,
+  ...extra,
 });

@@ -45,17 +45,21 @@ export async function assertRefsExist(db: D1Database, refs: SourceRef[]) {
   }
 }
 
-/** 未処理のものだけが、指定した件数ぶん残っているか。 */
+/** 未処理の材料と、置き換える自分の案が、指定した件数ぶん残っているか。 */
 const remaining = `
   (SELECT count(*) FROM interaction_logs
    WHERE processed_at IS NULL AND id IN (SELECT value FROM json_each(?1))) = ?2
   AND (SELECT count(*) FROM threads
    WHERE curated_at IS NULL AND status IN ('done', 'closed')
-     AND id IN (SELECT value FROM json_each(?3))) = ?4`;
+     AND id IN (SELECT value FROM json_each(?3))) = ?4
+  AND (SELECT count(*) FROM memory_proposals
+   WHERE status = 'pending' AND created_by = ?7
+     AND id IN (SELECT value FROM json_each(?5))) = ?6`;
 
 /**
  * 更新案の登録と「処理済み」の記録を、まとめて行う。
  * どれか1つでも処理済みなら全体をやめ、同じ材料から提案が二重に作られるのを防ぐ。
+ * 置き換える案が先に審査されていた場合も、全体をやめて次の回に任せる。
  */
 export async function applyCuration(
   db: D1Database,
@@ -66,9 +70,19 @@ export async function applyCuration(
   await assertRefsExist(db, input.proposals.flatMap((proposal) => proposal.source_refs));
   const logIds = [...new Set(input.processed_log_ids)];
   const threadIds = [...new Set(input.processed_thread_ids)];
-  const targets = [JSON.stringify(logIds), logIds.length, JSON.stringify(threadIds), threadIds.length];
-  const logsJson = targets[0]!;
-  const threadsJson = targets[2]!;
+  const replacedIds = [...new Set(input.replaced_proposal_ids)];
+  const logsJson = JSON.stringify(logIds);
+  const threadsJson = JSON.stringify(threadIds);
+  const replacedJson = JSON.stringify(replacedIds);
+  const targets = [
+    logsJson,
+    logIds.length,
+    threadsJson,
+    threadIds.length,
+    replacedJson,
+    replacedIds.length,
+    agentId,
+  ];
 
   let results: D1Result<{ id: string }>[];
   try {
@@ -96,6 +110,13 @@ export async function applyCuration(
       db
         .prepare("UPDATE threads SET curated_at = ?2 WHERE id IN (SELECT value FROM json_each(?1))")
         .bind(threadsJson, now),
+      db
+        .prepare(
+          `UPDATE memory_proposals
+           SET status = 'rejected', reviewed_by = ?2, reviewed_at = ?3, review_note = '新しい案に置き換えました'
+           WHERE status = 'pending' AND created_by = ?2 AND id IN (SELECT value FROM json_each(?1))`,
+        )
+        .bind(replacedJson, agentId, now),
     ]);
   } catch (error) {
     const intact = await db.prepare(`SELECT ${remaining} AS ok`).bind(...targets).first<number>("ok");

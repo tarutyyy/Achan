@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { type CurationResultInput, curationResultInput } from "@agent-chan/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { curate, type CurateOptions } from "../src/curate.ts";
-import { type Article, CuratorError, type Log, type Thread } from "../src/hub.ts";
-import { log, thread } from "./fixtures.ts";
+import { type Article, CuratorError, type Log, type Pending, type Thread } from "../src/hub.ts";
+import { log, pending, thread } from "./fixtures.ts";
 import { fakeRunner } from "./runner.ts";
 
 let dir: string;
@@ -17,7 +17,7 @@ afterEach(() => rm(dir, { recursive: true }));
 const article: Article = { slug: "infra/d1", title: "D1", tags: ["d1"], version: 3, body_md: "# D1\n\n- 上限は100個" };
 
 /** 届いた結果を覚え、処理済みの材料を次から返さない、偽物のHub。 */
-function fakeHub(logs: Log[], threads: Thread[] = [], articles = [article]) {
+function fakeHub(logs: Log[], threads: Thread[] = [], articles = [article], waiting: Pending[] = []) {
   const submitted: CurationResultInput[] = [];
   const done = () => new Set(submitted.flatMap((s) => [...s.processed_log_ids, ...s.processed_thread_ids]));
   const hub: CurateOptions["hub"] = {
@@ -25,6 +25,7 @@ function fakeHub(logs: Log[], threads: Thread[] = [], articles = [article]) {
     uncuratedThreads: async () => threads.filter((t) => !done().has(t.id)),
     headings: async () => articles,
     article: async (slug) => articles.find((a) => a.slug === slug)!,
+    pending: async () => waiting,
     submit: async (result) => {
       submitted.push(curationResultInput.parse(result));
       return { proposal_ids: [] };
@@ -62,6 +63,32 @@ describe("編纂", () => {
       processed_thread_ids: [thread(1, []).id],
     });
     expect(await readdir(join(dir, "archive"))).toEqual(["2026-12-24.jsonl"]);
+  });
+
+  it("承認待ちの案があれば、その知識も渡して1つの案にまとめ、自分の古い案だけを置き換える", async () => {
+    const waiting = [
+      pending(1, "infra/d1"),
+      pending(2, "infra/d1"),
+      pending(3, "infra/d1", { is_mine: false }),
+      pending(4, "infra/other"),
+    ];
+    const { hub, submitted } = fakeHub([log(1, "追記の話")], [], [article], waiting);
+    const { runner, calls } = fakeRunner(targets("infra/d1"), { proposals: [draft("infra/d1")] });
+    await run(hub, runner);
+    for (const n of [1, 2, 3]) expect(calls[1]!.input).toContain(`案${n}の知識`);
+    expect(calls[1]!.input).not.toContain("案4の知識");
+    expect(submitted[0]!.replaced_proposal_ids).toEqual([waiting[0]!.id, waiting[1]!.id]);
+    expect(submitted[0]!.proposals).toHaveLength(1);
+    expect(submitted[0]!.proposals[0]!.source_refs.map((ref) => ref.id)).toEqual([1, 91, 92].map((n) => log(n, "").id));
+  });
+
+  it("承認待ちの案から変わらないときや、答えに含まれないときは、古い案を残す", async () => {
+    const waiting = [pending(1, "infra/new")];
+    for (const proposals of [[draft("infra/new", { title: "案1", body_md: "案1の知識" })], []]) {
+      const { hub, submitted } = fakeHub([log(1, "x")], [], [article], waiting);
+      await run(hub, fakeRunner(targets("infra/new"), { proposals }).runner);
+      expect(submitted).toMatchObject([{ proposals: [], replaced_proposal_ids: [] }]);
+    }
   });
 
   it("残す知識がなければ推論は1回で終え、処理済みにする", async () => {

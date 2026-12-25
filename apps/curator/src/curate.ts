@@ -10,7 +10,7 @@ import { selectTargets } from "./select.ts";
 export const MAX_ROUNDS = 3;
 
 export type CurateOptions = {
-  hub: Pick<Hub, "unprocessedLogs" | "uncuratedThreads" | "headings" | "article" | "submit">;
+  hub: Pick<Hub, "unprocessedLogs" | "uncuratedThreads" | "headings" | "article" | "pending" | "submit">;
   runner: Runner;
   archiveDir: string;
   /** 予行。退避も登録もせず、結果だけを返す。 */
@@ -41,18 +41,23 @@ async function curateOnce({ hub, runner, archiveDir, dryRun }: CurateOptions): P
   if (!dryRun) await archive(archiveDir, logs);
 
   const material = buildMaterial(logs, threads);
-  const targets = await selectTargets(runner, await hub.headings(), material);
+  const [headings, pending] = await Promise.all([hub.headings(), hub.pending()]);
+  const targets = await selectTargets(runner, headings, pending, material);
   const articles = new Map<string, Article>();
   for (const { slug, version } of targets) {
     if (version !== null) articles.set(slug, await hub.article(slug));
   }
-  const proposals = targets.length > 0 ? await propose(runner, targets, articles, material) : [];
+  const { proposals, replaced } =
+    targets.length > 0
+      ? await propose(runner, targets, articles, pending, material)
+      : { proposals: [], replaced: [] };
 
   if (!dryRun) {
     await hub.submit({
       proposals,
       processed_log_ids: material.log_ids,
       processed_thread_ids: material.thread_ids,
+      replaced_proposal_ids: replaced,
     });
   }
   return { logs: material.log_ids.length, threads: material.thread_ids.length, proposals };

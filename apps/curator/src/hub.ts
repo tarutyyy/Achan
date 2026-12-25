@@ -1,4 +1,4 @@
-import type { CurationResultInput, Platform, ThreadStatus } from "@agent-chan/shared";
+import type { CurationResultInput, Platform, SourceRef, ThreadStatus } from "@agent-chan/shared";
 
 const VERSION = "0.1.0";
 
@@ -26,6 +26,16 @@ export type Thread = {
 };
 export type Heading = { slug: string; title: string; tags: string[]; version: number };
 export type Article = Heading & { body_md: string };
+/** 承認待ちの案。is_mineなら、新しい案に置き換えられる。 */
+export type Pending = {
+  id: string;
+  slug: string;
+  title: string;
+  body_md: string;
+  tags: string[];
+  source_refs: SourceRef[];
+  is_mine: boolean;
+};
 
 /** 失敗の理由。codeは画面にも出すので、内容を含めない。 */
 export class CuratorError extends Error {
@@ -70,6 +80,10 @@ export class Hub {
 
   article(slug: string) {
     return this.#call<Article>("GET", `/memories/${slug}`);
+  }
+
+  async pending() {
+    return (await this.#call<{ proposals: Pending[] }>("GET", "/pending-proposals")).proposals;
   }
 
   submit(result: CurationResultInput) {
