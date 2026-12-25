@@ -576,6 +576,7 @@ IDを複数受け取るSQLは、D1の変数の数の上限を避けるため、J
 | `GET /uncurated-threads?cursor=&limit=` | 未編纂の完了スレと全レス。既定10、最大20 |
 | `GET /memories?cursor=&limit=` | Wikiの見出し一覧（`slug`, `title`, `tags`, `version`）。最大200 |
 | `GET /memories/:slug` | Wikiの全文と版 |
+| `GET /pending-proposals` | 承認待ちの案の全文と根拠。削除の案は除く。自分の案には `is_mine` を付ける。最大100件 |
 | `POST /curation-results` | Proposalの登録と処理済みの記録を**1つのbatch**で行う |
 | `POST /heartbeat` | 編纂係の稼働状況と失敗の報告。画面で知らせるのに使う |
 | `POST /logs/archive-ack` | 退避済みログの本文を消す。入力は `{ log_ids }`（最大200件） |
@@ -587,13 +588,15 @@ IDを複数受け取るSQLは、D1の変数の数の上限を避けるため、J
   proposals: [{ action, target_slug, base_version?, title?,
                 body_md?, tags?, rationale, source_refs }],   // 最大20件
   processed_log_ids: string[],       // 最大200件
-  processed_thread_ids: string[]     // 最大20件
+  processed_thread_ids: string[],    // 最大20件
+  replaced_proposal_ids?: string[]   // 新しい案に置き換える、自分の承認待ちの案
 }
 ```
 
 - `proposals` は空でもよい。各Proposalの `source_refs` は1件以上とし、実在を確認する。
 - 処理済みにしたログの古い版も、あわせて処理済みにする。
 - 対象のログやスレが1件でも処理済みなら、全体を `409` で拒否する。同じ材料からの二重提案を防ぐため。
+- `replaced_proposal_ids` の案は、メモを付けて却下の扱いにする。1件でも審査済みか、ほかのAIの案なら、全体を `409` で拒否する。
 - `archive-ack` は `processed_at IS NOT NULL` または `skip_curation = 1` の行だけを対象とする。行は消さず、`content` を空にして `archived_at` を入れる。再取り込み時の重複判定に使うため。Phase 1の既定では呼ばない。
 
 ### 8.2 記録用（`/api/ingest/*`）
@@ -676,6 +679,7 @@ pnpm importer <ファイル> --platform chatgpt|claude|gemini [--dry-run] [--cur
 8. 材料が残っていれば繰り返す。1回の起動で**最大3回**（推論6回）まで。Claude Proの利用枠を普段の作業と共有するため。
 
 - 7より前に失敗した場合は処理済みにせず、次回やり直す。
+- 承認待ちの案も、見出しの一覧と記事の全文に加えて渡す。同じ記事に承認待ちの案があれば、その知識を合わせた1つの案を作り、編纂係自身の古い案と置き換える。根拠も引き継ぐ。ほかのAIの案は読むだけにする。
 - 本文が元の半分以下になる更新には、承認画面で警告を出す。
 - `--dry-run` は退避、登録、処理済みの記録を行わず、結果だけを表示する。
 - 1回の推論に渡す材料は約10万文字まで、1つの発言は約2万文字までに短くする。入りきらない分は次の回に残す。
