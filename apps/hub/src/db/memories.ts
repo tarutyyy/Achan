@@ -16,15 +16,29 @@ type MemoryRow = {
   updated_at: number;
 };
 
-export async function getMemory(db: D1Database, slug: string) {
-  const row = await db.prepare("SELECT * FROM memories WHERE slug = ?1").bind(slug).first<MemoryRow>();
-  if (!row) throw new HubError("NOT_FOUND");
-  const { id: _, tags_json, source_refs_json, ...rest } = row;
+export type Memory = ReturnType<typeof toMemory>;
+
+function toMemory({ id: _, tags_json, source_refs_json, ...rest }: MemoryRow) {
   return {
     ...rest,
     tags: JSON.parse(tags_json) as string[],
     source_refs: JSON.parse(source_refs_json) as SourceRef[],
   };
+}
+
+export async function getMemory(db: D1Database, slug: string): Promise<Memory> {
+  const row = await db.prepare("SELECT * FROM memories WHERE slug = ?1").bind(slug).first<MemoryRow>();
+  if (!row) throw new HubError("NOT_FOUND");
+  return toMemory(row);
+}
+
+/** 記事をまとめて読む。ないものは含めない。 */
+export async function findMemories(db: D1Database, slugs: string[]): Promise<Map<string, Memory>> {
+  const { results } = await db
+    .prepare("SELECT * FROM memories WHERE slug IN (SELECT value FROM json_each(?1))")
+    .bind(JSON.stringify(slugs))
+    .all<MemoryRow>();
+  return new Map(results.map((row) => [row.slug, toMemory(row)]));
 }
 
 /** 本文を含まない見出しの一覧。slug順なので、途中で更新されても漏れない。 */

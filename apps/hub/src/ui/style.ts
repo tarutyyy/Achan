@@ -71,6 +71,9 @@ input, select, textarea, button { font: inherit; color: inherit; background: var
 form.search input { flex: 1 1 14rem; min-width: 0; }
 input[type="checkbox"] { padding: 0; accent-color: var(--link); }
 textarea { width: 100%; }
+.wide { flex: 1 1 100%; }
+.wide input { width: 100%; }
+.bulk > button { position: sticky; bottom: 1rem; }
 button { cursor: pointer; }
 button.main { background: var(--link); border-color: var(--link); color: var(--panel); font-weight: 600; }
 button.danger { color: var(--warn); border-color: currentColor; }

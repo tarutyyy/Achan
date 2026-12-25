@@ -2,22 +2,28 @@ import { proposalInput } from "@agent-chan/shared";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { getMemory } from "../src/db/memories.ts";
-import { approveProposal, getProposal, submitProposal } from "../src/db/proposals.ts";
+import { approveProposal, getProposal, listRevisions, submitProposal } from "../src/db/proposals.ts";
 import { diff } from "../src/ui/diff.ts";
 import { addLogs, count, NOW } from "./helpers.ts";
 import { open, submit } from "./ui-client.ts";
 
-const propose = async (body_md: string, base_version?: number, refs = [{ type: "agent", id: "alice" }]) => {
+const propose = async (
+  body_md: string,
+  base_version?: number,
+  refs = [{ type: "agent", id: "alice" }],
+  target_slug = "infra/d1",
+  now = NOW,
+) => {
   const input = proposalInput.parse({
     action: base_version ? "update" : "create",
     ...(base_version && { base_version }),
-    target_slug: "infra/d1",
+    target_slug,
     title: "D1",
     body_md,
     rationale: "会話で決まった",
     source_refs: refs,
   });
-  return (await submitProposal(env.DB, input, { agent_id: "alice" }, NOW)).proposal.id;
+  return (await submitProposal(env.DB, input, { agent_id: "alice" }, now)).proposal.id;
 };
 const status = async (id: string) => (await getProposal(env.DB, id)).status;
 
@@ -82,6 +88,87 @@ describe("承認の画面", () => {
     expect(await status(id)).toBe("pending");
     expect((await open(`/api/admin${path}`)).status).toBe(404); // GETでは動かない
     expect(await status(id)).toBe("pending");
+  });
+});
+
+describe("続けて審査する", () => {
+  const at = (slug: string, order: number) => propose(`本文 ${slug}`, undefined, undefined, slug, NOW + order);
+  const location = async (path: string, fields = {}) => (await submit(path, fields)).headers.get("location");
+
+  it("1件を終えると次の提案へ進み、最後は一覧に戻る", async () => {
+    const [a, b, c] = [await at("a", 1), await at("b", 2), await at("c", 3)];
+    expect(await location(`/proposals/${b}/approve`)).toBe(`/proposals/${c}?done=approved`);
+    expect((await open(`/proposals/${c}?done=approved`)).text).toContain("前の提案を承認しました");
+    expect(await location(`/proposals/${c}/reject`)).toBe(`/proposals/${a}?done=rejected`);
+    expect(await location(`/proposals/${a}/approve`)).toBe("/proposals");
+  });
+
+  it("選んだものだけをまとめて承認し、同じ記事への提案は古い1件だけを通す", async () => {
+    const first = await at("a", 1);
+    const second = await at("a", 2);
+    const b = await at("b", 3);
+    const unselected = await at("c", 4);
+    const path = await location("/proposals/approve", { "ids[]": [second, first, b, b] });
+    expect(path).toBe("/proposals?approved=2&failed=1");
+    expect(await Promise.all([first, second, b, unselected].map(status))).toEqual([
+      "approved",
+      "pending",
+      "approved",
+      "pending",
+    ]);
+    expect(await getMemory(env.DB, "a")).toMatchObject({ version: 1, body_md: "本文 a" });
+    expect(await count("memory_revisions")).toBe(2);
+    expect((await open(path!)).text).toContain("2件を承認しました");
+    expect(await location("/proposals/approve")).toBe("/proposals?approved=0&failed=0");
+  });
+
+  it("削除・大きく減る更新・古い提案は、一覧から選べない", async () => {
+    await approveProposal(env.DB, await propose("長い本文".repeat(10)), "owner", NOW);
+    const halved = await propose("短い", 1);
+    const stale = await propose("長い本文".repeat(9), 1);
+    const isSelectable = async (id: string) => (await open("/proposals")).text.includes(`value="${id}"`);
+    expect(await isSelectable(halved)).toBe(false);
+    expect((await open(`/proposals/${halved}`)).text).toContain("半分以下");
+    expect(await isSelectable(stale)).toBe(true);
+    await approveProposal(env.DB, halved, "owner", NOW);
+    expect(await isSelectable(stale)).toBe(false);
+    const input = proposalInput.parse({
+      action: "delete", base_version: 2, target_slug: "infra/d1", rationale: "不要", source_refs: [{ type: "agent", id: "a" }],
+    });
+    const { proposal } = await submitProposal(env.DB, input, { agent_id: "alice" }, NOW);
+    expect(await isSelectable(proposal.id)).toBe(false);
+    expect((await submit(`/proposals/${proposal.id}/approve-edited`, { title: "x", tags: "", body_md: "x" })).status).toBe(400);
+  });
+});
+
+describe("直して承認する", () => {
+  const fields = { title: "直した題名", tags: "infra、 d1, infra", body_md: "一行目\r\n二行目" };
+
+  it("Wikiには直した内容が、提案には元の内容が残る", async () => {
+    const id = await propose("AIの本文");
+    expect((await submit(`/proposals/${id}/approve-edited`, fields)).status).toBe(303);
+    const expected = { title: "直した題名", tags: ["infra", "d1"], body_md: "一行目\n二行目" };
+    expect(await getMemory(env.DB, "infra/d1")).toMatchObject({ ...expected, updated_by: "owner", version: 1 });
+    expect((await listRevisions(env.DB, "infra/d1"))[0]).toMatchObject({ ...expected, changed_by: "owner" });
+    expect(await getProposal(env.DB, id)).toMatchObject({ status: "approved", proposed_body_md: "AIの本文" });
+  });
+
+  it("何も直していなければ、ふつうの承認と同じに扱う", async () => {
+    const id = await propose("一行目\n二行目");
+    await submit(`/proposals/${id}/approve-edited`, { title: "D1", tags: "", body_md: "一行目\r\n二行目" });
+    expect(await getMemory(env.DB, "infra/d1")).toMatchObject({ updated_by: "alice" });
+  });
+
+  it("承認できなかったときは、直した文章を画面に残す", async () => {
+    const id = await propose("A");
+    const empty = await submit(`/proposals/${id}/approve-edited`, { ...fields, title: " " });
+    expect(empty.status).toBe(400);
+    expect(await status(id)).toBe("pending");
+    await submit(`/proposals/${id}/reject`);
+    const late = await submit(`/proposals/${id}/approve-edited`, { ...fields, body_md: "<b>直した</b>" });
+    expect(late.status).toBe(409);
+    expect(late.text).toContain("&lt;b&gt;直した&lt;/b&gt;");
+    expect(await count("memories")).toBe(0);
   });
 });
 

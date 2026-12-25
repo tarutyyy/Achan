@@ -149,53 +149,74 @@ function assertSame(row: ProposalRow, input: ProposalInput): Proposal {
   return toProposal(row);
 }
 
+/** オーナーが承認の前に直した内容。 */
+export type ProposalEdit = { title: string; body_md: string; tags: string[] };
+
 /**
- * 承認とWikiへの反映を、まとめて行う。
- * batchは更新が0件でも続行するため、2文目以降は「この操作で作った版」があるときだけ動かす。
+ * 選んだ提案の承認とWikiへの反映を、まとめて行う。承認できた提案だけを返す。
+ * batchは更新が0件でも続行するため、2文目以降は「この操作で承認した提案」だけを対象にする。
+ * 件数によらず文の数を変えないのは、1回の要求で使える問い合わせの数に上限があるため。
  */
-export async function approveProposal(
+export async function approveProposals(
   db: D1Database,
-  id: string,
+  ids: string[],
   reviewer: string,
   now: number,
-): Promise<Proposal> {
+  edit?: ProposalEdit,
+): Promise<Proposal[]> {
+  if (edit && ids.length !== 1) throw new Error("直して承認できるのは1件ずつです");
   const operationId = crypto.randomUUID();
+  const approvedHere = "SELECT id FROM memory_proposals WHERE review_op_id = ?1";
   const [approved] = await db.batch<ProposalRow>([
+    // 同じ記事への提案が重なったら、最も古いものだけを通す
     db
       .prepare(
         `UPDATE memory_proposals
-         SET status = 'approved', reviewed_by = ?2, reviewed_at = ?3, review_op_id = ?4
-         WHERE id = ?1 AND status = 'pending' AND (
+         SET status = 'approved', reviewed_by = ?2, reviewed_at = ?3, review_op_id = ?4, review_note = ?5
+         WHERE id IN (SELECT value FROM json_each(?1)) AND status = 'pending' AND (
            (action = 'create' AND NOT EXISTS (
              SELECT 1 FROM memories m WHERE m.slug = target_slug))
            OR (action IN ('update', 'delete') AND EXISTS (
              SELECT 1 FROM memories m WHERE m.slug = target_slug AND m.version = base_version)))
+         AND NOT EXISTS (
+           SELECT 1 FROM memory_proposals o
+           WHERE o.id IN (SELECT value FROM json_each(?1))
+             AND o.target_slug = memory_proposals.target_slug
+             AND (o.status = 'pending' OR o.review_op_id = ?4)
+             AND (o.created_at, o.id) < (memory_proposals.created_at, memory_proposals.id))
          RETURNING *`,
       )
-      .bind(id, reviewer, now, operationId),
+      .bind(JSON.stringify(ids), reviewer, now, operationId, edit ? "オーナーが直して承認しました" : null),
     // 版番号は削除後も続ける。削除の版には、消す直前の内容を残す
     db
       .prepare(
         `INSERT INTO memory_revisions
            (id, memory_slug, version, action, title, body_md, tags_json, source_refs_json,
             change_summary, changed_by, proposal_id, created_at)
-         SELECT ?1, p.target_slug,
+         SELECT lower(hex(randomblob(16))), p.target_slug,
            1 + coalesce((SELECT max(version) FROM memory_revisions WHERE memory_slug = p.target_slug), 0),
            p.action,
-           CASE p.action WHEN 'delete' THEN m.title ELSE p.proposed_title END,
-           CASE p.action WHEN 'delete' THEN m.body_md ELSE p.proposed_body_md END,
-           CASE p.action WHEN 'delete' THEN m.tags_json ELSE p.proposed_tags_json END,
-           p.source_refs_json, p.rationale, p.created_by, p.id, ?2
+           CASE p.action WHEN 'delete' THEN m.title ELSE coalesce(?3, p.proposed_title) END,
+           CASE p.action WHEN 'delete' THEN m.body_md ELSE coalesce(?4, p.proposed_body_md) END,
+           CASE p.action WHEN 'delete' THEN m.tags_json ELSE coalesce(?5, p.proposed_tags_json) END,
+           p.source_refs_json, p.rationale, coalesce(?6, p.created_by), p.id, ?2
          FROM memory_proposals p LEFT JOIN memories m ON m.slug = p.target_slug
          WHERE p.review_op_id = ?1`,
       )
-      .bind(operationId, now),
+      .bind(
+        operationId,
+        now,
+        edit?.title ?? null,
+        edit?.body_md ?? null,
+        edit ? JSON.stringify(edit.tags) : null,
+        edit ? reviewer : null,
+      ),
     db
       .prepare(
         `INSERT INTO memories
            (slug, title, body_md, tags_json, version, source_refs_json, updated_by, created_at, updated_at)
          SELECT memory_slug, title, body_md, tags_json, version, source_refs_json, changed_by, ?2, ?2
-         FROM memory_revisions WHERE id = ?1 AND action = 'create'`,
+         FROM memory_revisions WHERE action = 'create' AND proposal_id IN (${approvedHere})`,
       )
       .bind(operationId, now),
     db
@@ -204,21 +225,46 @@ export async function approveProposal(
          SET title = r.title, body_md = r.body_md, tags_json = r.tags_json, version = r.version,
            source_refs_json = r.source_refs_json, updated_by = r.changed_by, updated_at = ?2
          FROM memory_revisions r
-         WHERE r.id = ?1 AND r.action = 'update' AND memories.slug = r.memory_slug`,
+         WHERE r.action = 'update' AND memories.slug = r.memory_slug AND r.proposal_id IN (${approvedHere})`,
       )
       .bind(operationId, now),
     db
       .prepare(
-        `DELETE FROM memories WHERE slug = (
-           SELECT memory_slug FROM memory_revisions WHERE id = ?1 AND action = 'delete')`,
+        `DELETE FROM memories WHERE slug IN (
+           SELECT memory_slug FROM memory_revisions
+           WHERE action = 'delete' AND proposal_id IN (${approvedHere}))`,
       )
       .bind(operationId),
   ]);
-  const row = approved!.results[0];
-  if (row) return toProposal(row);
+  return approved!.results.map(toProposal);
+}
 
+/** 1件を承認する。承認できなければ、理由を添えて断る。 */
+export async function approveProposal(
+  db: D1Database,
+  id: string,
+  reviewer: string,
+  now: number,
+  edit?: ProposalEdit,
+): Promise<Proposal> {
+  const [approved] = await approveProposals(db, [id], reviewer, now, edit);
+  if (approved) return approved;
   const { status } = await findProposalRow(db, id);
   throw new HubError(status === "pending" ? "STALE_PROPOSAL" : "ALREADY_REVIEWED");
+}
+
+/** 次に見る承認待ちの提案。最後まで来たら、先頭に戻る。 */
+export async function nextPendingId(
+  db: D1Database,
+  after: { id: string; created_at: number },
+): Promise<string | null> {
+  return db
+    .prepare(
+      `SELECT id FROM memory_proposals WHERE status = 'pending' AND id <> ?1
+       ORDER BY (created_at, id) > (?2, ?1) DESC, created_at, id LIMIT 1`,
+    )
+    .bind(after.id, after.created_at)
+    .first<string>("id");
 }
 
 /** requeueを付けると、根拠にした会話とスレッドを、もう一度編纂の対象に戻す。 */

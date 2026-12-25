@@ -55,6 +55,8 @@ export const LIMITS = {
   sourceRefs: 200,
   pendingProposalsPerAgent: 20,
   pendingProposals: 100,
+  /** 承認の画面に1度に並べ、まとめて承認できる件数。 */
+  proposalList: 20,
   logSearch: { default: 5, max: 10 },
   logSession: { default: 20, max: 30, characters: 20_000 },
   logContentLength: 200_000,

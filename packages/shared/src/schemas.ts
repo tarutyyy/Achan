@@ -87,6 +87,8 @@ const proposalContent = {
 };
 const baseVersion = z.int().min(1);
 /** 更新と削除では、どの版を読んで提案したかを必ず添える。 */
+/** 承認の前に、オーナーが直した内容。 */
+export const proposalEditInput = z.strictObject(proposalContent);
 export const proposalInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), ...proposalBase, ...proposalContent }),
   z.strictObject({

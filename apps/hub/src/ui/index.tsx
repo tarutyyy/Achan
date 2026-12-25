@@ -14,12 +14,13 @@ import { z } from "zod";
 import { parseInput } from "../api/input.ts";
 import { listBoards } from "../db/boards.ts";
 import { getLogSession, listIngestStatus, listLogSessions, searchLogs } from "../db/logs.ts";
-import { getMemory, listMemories, searchMemories } from "../db/memories.ts";
+import { findMemories, getMemory, listMemories, searchMemories } from "../db/memories.ts";
 import {
   countPendingProposals,
   getProposal,
   listPendingProposals,
   listRevisions,
+  nextPendingId,
 } from "../db/proposals.ts";
 import { getThread, listThreads } from "../db/threads.ts";
 import { HubError } from "../errors.ts";
@@ -119,16 +120,33 @@ ui.get("/wiki/:slug{.+}", async (c) => {
 });
 
 ui.get("/proposals", async (c) => {
-  const limit = 20;
+  const limit = LIMITS.proposalList;
   const proposals = await listPendingProposals(c.env.DB, limit + 1);
-  const hasMore = proposals.length > limit;
-  return c.html(<ProposalListPage proposals={proposals.slice(0, limit)} hasMore={hasMore} />);
+  const shown = proposals.slice(0, limit);
+  const memories = await findMemories(c.env.DB, shown.map((p) => p.target_slug));
+  const { approved, failed } = parseInput(bulkResultQuery, c.req.query());
+  return c.html(
+    <ProposalListPage
+      entries={shown.map((proposal) => ({ proposal, memory: memories.get(proposal.target_slug) ?? null }))}
+      hasMore={proposals.length > limit}
+      result={approved === undefined ? null : { approved, failed: failed ?? 0 }}
+      csrf={c.get("csrf")}
+    />,
+  );
 });
+const resultCount = z.coerce.number().int().min(0).max(LIMITS.proposalList).optional().catch(undefined);
+const bulkResultQuery = z.object({ approved: resultCount, failed: resultCount });
 
 ui.get("/proposals/:id", async (c) => {
   const proposal = await getProposal(c.env.DB, c.req.param("id"));
-  const memory = await findMemory(c.env.DB, proposal.target_slug);
-  return c.html(<ProposalPage proposal={proposal} memory={memory} csrf={c.get("csrf")} />);
+  const [memory, pending, next] = await Promise.all([
+    findMemory(c.env.DB, proposal.target_slug),
+    countPendingProposals(c.env.DB),
+    nextPendingId(c.env.DB, proposal),
+  ]);
+  const done = z.enum(["approved", "rejected"]).optional().catch(undefined).parse(c.req.query("done"));
+  const props = { proposal, memory, pending, next, done, csrf: c.get("csrf") };
+  return c.html(<ProposalPage {...props} />);
 });
 
 const logListQuery = z.object({
