@@ -491,6 +491,8 @@ WHERE id = :proposal_id AND status = 'pending'
 - 新しい版番号は `memory_revisions` の同じslugの `MAX(version) + 1`（なければ1）とする。削除後に同じslugで作り直しても、番号を続ける。
 - 削除では、削除直前の内容を `action='delete'` の版として残してから、記事を消す。
 - 最初の文が0件なら `409`。処理済みは `ALREADY_REVIEWED`、Wikiが先に変わっていた場合は `STALE_PROPOSAL`。
+- 複数の案をまとめて承認するときも、同じ文を1回だけ実行する。同じ記事への案が2つ以上選ばれていたら、最も古い1つだけを承認する。承認できなかった案は承認待ちのまま残し、件数を画面で知らせる。
+- オーナーは、題名・タグ・本文を直してから承認できる。Wikiと版履歴には直した内容を残し、`changed_by` を `owner` とする。Proposalには、AIが書いた元の内容を残す。
 - 却下時に `requeue: true` を指定すると、根拠のログの `processed_at` とスレの `curated_at` をNULLに戻す。`STALE_PROPOSAL` の却下では、これを既定にする。
 
 ### 6.5 Wikiの検索
@@ -501,7 +503,9 @@ WHERE id = :proposal_id AND status = 'pending'
 
 `LIKE` の対象は `slug`、`title`、`body_md`、`tags_json` とする。
 
-対話ログの検索も同じ規則に従う。ただし件数が多いため、3文字以上の語を1つ以上必須とし、なければ `QUERY_TOO_SHORT` を返す。
+すべての語を含む記事が1件もないときは、**一部の語**を含む記事を、含む語の多い順に返す。そのことが分かるよう、結果に `partial_match: true` を付け、画面にも表示する。
+
+対話ログの検索も1〜3の規則に従う。一部の語だけの検索は行わない。また、件数が多いため、3文字以上の語を1つ以上必須とし、なければ `QUERY_TOO_SHORT` を返す。
 
 ### 6.6 ログの受付
 
@@ -528,6 +532,7 @@ Streamable HTTPを使う。コードは `board`、`memory`、`log` に分ける�
 | `board_claim` | `thread_id`, `lease_minutes?`, `claim_id?` | `claim_id` があれば延長 |
 | `board_release` | `thread_id`, `claim_id` | `open` に戻す |
 | `board_close` | `thread_id`, `status`, `claim_id?`, `summary_md?`, `model?` | `done` または `closed` |
+| `memory_list` | `prefix?`, `cursor?`, `limit?` | 見出しの一覧。`prefix` は `agent-chan` のような名前の前半。既定100、最大200 |
 | `memory_search` | `query`, `tag?`, `limit?` | 既定5、最大10。抜粋だけを返す |
 | `memory_get` | `slug` | 全文、版、根拠を返す |
 | `memory_propose` | `action`, `target_slug`, `base_version?`, `title`, `body_md`, `tags?`, `rationale`, `source_refs?`, `idempotency_key` | `create` か `update`。承認待ちになる |
@@ -617,17 +622,23 @@ IDを複数受け取るSQLは、D1の変数の数の上限を避けるため、J
 | `/` | 板一覧、最新スレ、承認待ち件数、記録停止の警告 |
 | `/b/:slug`、`/t/:id` | スレ一覧、スレ詳細 |
 | `/wiki`、`/wiki/:slug` | 検索、記事、根拠、版履歴 |
-| `/proposals` | 現在の版との差分、根拠、承認・却下 |
+| `/proposals` | 承認待ちの一覧と内容、まとめて承認 |
+| `/proposals/:id` | 現在の版との差分、根拠、直して承認、承認・却下。終わると次の案へ進む |
 | `/logs` | 会話ごとの全文表示、削除 |
 | `/connections` | OAuth接続の一覧、取り消し |
 
 | 管理API（`/api/admin/*`） | 内容 |
 | :--- | :--- |
+| `POST /proposals/approve` | 選んだ案をまとめて承認（`ids[]`、最大20件） |
 | `POST /proposals/:id/approve` | 承認 |
+| `POST /proposals/:id/approve-edited` | 直して承認（`title`, `tags`, `body_md`） |
 | `POST /proposals/:id/reject` | 却下（`review_note?`, `requeue?`） |
 | `POST /threads/:id/release`、`/close`、`/reopen` | スレの操作 |
 | `POST /logs/delete-session` | 会話の本文をD1から消し、除外リストに加える |
 | `POST /connections/:id/revoke` | OAuth接続の取り消し |
+
+- まとめて承認できるのは、一覧で内容を読める案だけとする。記事の削除、本文が元の半分以下になる更新、古くなった案は、1件ずつ確かめる。
+- 直した内容を保存できなかったときは、書いた文章を画面に残す。
 
 `delete-session` は自宅サーバーの退避データを消さない。画面にその旨を表示する。
 
@@ -649,6 +660,13 @@ IDを複数受け取るSQLは、D1の変数の数の上限を避けるため、J
 - 会話ごとに送り終えた位置を手元（`~/.local/state/agent-chan`）に持つ。届かなかった分は、次の応答のときに続きから送る。
 - Claude CodeがHubを使った形跡があるのに記録が1時間以上来ないとき、エラーが報告されたとき、7日間連絡がないときに、画面で知らせる。
 - 設定の `exclude_dirs` に書いた場所の会話と、`ACHAN_SKIP=1` を付けて始めた会話は送らない。
+- 会話の開始時（`startup`、`clear`、`compact`）に、Wikiの見出しをClaude Codeに渡す。
+  - 渡すのは、`user/` の記事と、作業中のプロジェクトの記事の題名とslug。ほかの分野は、名前の前半と件数だけを渡す。本文は渡さず、必要なときに `memory_get` で読ませる。
+  - 承認済みの記事だけが対象になる。承認待ちの案は渡さない。
+  - プロジェクトは、Gitのリポジトリのフォルダ名とslugの前半を、大文字・小文字と記号を無視して比べて決める。worktreeでは元のリポジトリの名前を使う。名前が違うときは、設定の `wiki_prefixes` に場所とslugの前半を書く。
+  - 作業中の場所は手元で比べ、Hubには送らない。
+  - `/mcp` の `memory_list` を、`agent` のトークン（`read_token`）で呼ぶ。記録用の `ingest` トークンは、送ることしかできないままにする。
+  - 3秒以内に読めなければ何も渡さず、会話を始める。記録しない会話にも渡さない。
 - `pnpm hook:install` で入れ、`pnpm hook:uninstall` で外す。リポジトリの状態に左右されないよう、1つのファイルにまとめて置く。
 
 ### 9.3 書き出しデータの取り込み（`apps/importer`）
@@ -717,6 +735,9 @@ claude -p --safe-mode --strict-mcp-config --tools "" --no-session-persistence
 | Wiki | 二重承認しても反映は1回だけ。古い版への提案は `STALE_PROPOSAL` になる |
 | | 失敗した承認で `memories` と `memory_revisions` が変わらない |
 | | 削除後に同じslugで作り直せる |
+| | まとめて承認しても、同じ記事への案は1つだけ反映される |
+| | 直して承認すると、直した内容がWikiに、元の内容がProposalに残る |
+| | すべての語を含む記事がなければ、一部の語を含む記事を返す |
 | | `D1 設計`、`設計`、`infra/agent-chan`、`"`、`%` で正しく検索できる |
 | 認証 | ロール外の経路は `403`、失効トークンは `401` |
 | | JWTのないメールヘッダだけでは管理画面に入れない |
