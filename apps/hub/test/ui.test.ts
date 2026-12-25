@@ -47,6 +47,21 @@ describe("本文の表示", () => {
     expect(html).toContain("<strong>太字</strong>");
     expect(html).toContain('<a href="https://example.com" rel="noopener noreferrer nofollow">');
   });
+
+  it("[[slug]] を記事へのリンクにする", () => {
+    const html = renderMarkdown("- 関連: [[agent-chan/curator]]と[[user/style]]");
+    expect(html).toContain('<a href="/wiki/agent-chan/curator" rel="noopener noreferrer nofollow">agent-chan/curator</a>と');
+    expect(html).toContain('href="/wiki/user/style"');
+  });
+
+  it.each(["[[javascript:alert(1)]]", "[[//example.com]]", "[[../logs]]", "[[A b]]", "[[]]", "`[[infra/d1]]`"])(
+    "記事の名前でなければ、記事へのリンクにしない: %s",
+    (source) => {
+      const html = renderMarkdown(source);
+      expect(html).not.toContain('href="/wiki/');
+      expect(html.replace(/<[^>]+>/g, "")).toContain(source.replaceAll("`", ""));
+    },
+  );
 });
 
 describe("管理画面", () => {
