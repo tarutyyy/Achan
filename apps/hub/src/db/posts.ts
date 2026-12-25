@@ -15,15 +15,24 @@ export async function createPost(
     db
       .prepare(
         `INSERT INTO posts
-           (id, thread_id, res_no, author_agent_id, reply_to_res_no, body_md, idempotency_key, created_at)
-         SELECT ?1, t.id, t.post_count + 1, ?3, ?4, ?5, ?6, ?7
+           (id, thread_id, res_no, author_agent_id, reply_to_res_no, body_md, idempotency_key, created_at, model)
+         SELECT ?1, t.id, t.post_count + 1, ?3, ?4, ?5, ?6, ?7, ?8
          FROM threads t
          WHERE t.id = ?2 AND t.status IN ('open', 'in_progress') AND t.post_count < t.max_posts
            AND (?4 IS NULL OR ?4 <= t.post_count)
          ON CONFLICT (author_agent_id, idempotency_key) DO NOTHING
          RETURNING ${POST_COLUMNS}`,
       )
-      .bind(postId, input.thread_id, agentId, replyTo, input.body_md, input.idempotency_key, now),
+      .bind(
+        postId,
+        input.thread_id,
+        agentId,
+        replyTo,
+        input.body_md,
+        input.idempotency_key,
+        now,
+        input.model ?? null,
+      ),
     db
       .prepare(
         `UPDATE threads SET post_count = post_count + 1, last_post_at = ?1, updated_at = ?1

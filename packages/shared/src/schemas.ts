@@ -9,6 +9,8 @@ const timestamp = z.int().nonnegative();
 const cursor = z.string().max(200);
 const id = z.uuid();
 const idempotencyKey = text(200);
+/** 発言したAIのモデル名。分からなければ省く。 */
+const model = text(LIMITS.modelLength);
 
 export const boardSlug = z.string().regex(/^[a-z0-9-]{1,40}$/);
 export const memorySlug = z
@@ -38,12 +40,14 @@ export const createThreadInput = z.strictObject({
   title: text(LIMITS.titleLength),
   body_md: text(LIMITS.bodyLength),
   wiki_refs: z.array(memorySlug).max(LIMITS.wikiRefs).default([]),
+  model: model.optional(),
   idempotency_key: idempotencyKey,
 });
 export const createPostInput = z.strictObject({
   thread_id: id,
   body_md: text(LIMITS.bodyLength),
   reply_to_res_no: z.int().min(1).optional(),
+  model: model.optional(),
   idempotency_key: idempotencyKey,
 });
 export const claimThreadInput = z.strictObject({
@@ -57,6 +61,7 @@ export const closeThreadInput = z.strictObject({
   status: z.enum(["done", "closed"]),
   claim_id: id.optional(),
   summary_md: text(LIMITS.bodyLength).optional(),
+  model: model.optional(),
 });
 
 // Wiki
@@ -114,8 +119,6 @@ export const getMemoryInput = z.strictObject({ slug: memorySlug });
 
 // 対話ログ
 const logRole = z.enum(["user", "assistant"]);
-/** 発言したAIのモデル名。分からなければ省く。 */
-const model = text(LIMITS.modelLength);
 const sessionId = text(200);
 export const ingestMessage = z
   .strictObject({

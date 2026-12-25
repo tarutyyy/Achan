@@ -100,11 +100,20 @@ export async function closeThread(
     // 完了メモは、50件の上限を超えても1件だけ書ける
     db
       .prepare(
-        `INSERT INTO posts (id, thread_id, res_no, author_agent_id, body_md, idempotency_key, created_at)
-         SELECT ?5, id, post_count + 1, ?6, ?7, 'close:' || ?5, ?2
+        `INSERT INTO posts (id, thread_id, res_no, author_agent_id, body_md, idempotency_key, created_at, model)
+         SELECT ?5, id, post_count + 1, ?6, ?7, 'close:' || ?5, ?2, ?8
          FROM threads WHERE id = ?1 AND ?7 IS NOT NULL AND ${MAY_CLOSE}`,
       )
-      .bind(input.thread_id, now, agentId, claimId, crypto.randomUUID(), author, summary),
+      .bind(
+        input.thread_id,
+        now,
+        agentId,
+        claimId,
+        crypto.randomUUID(),
+        author,
+        summary,
+        input.model ?? null,
+      ),
     db
       .prepare(
         `UPDATE threads SET status = ?5, claimed_by = NULL, claim_id = NULL, claim_expires_at = NULL,

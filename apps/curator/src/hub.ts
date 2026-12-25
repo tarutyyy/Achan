@@ -22,7 +22,7 @@ export type Thread = {
   id: string;
   title: string;
   status: ThreadStatus;
-  posts: { id: string; res_no: number; author_agent_id: string; body_md: string }[];
+  posts: { id: string; res_no: number; author_agent_id: string; model?: string | null; body_md: string }[];
 };
 export type Heading = { slug: string; title: string; tags: string[]; version: number };
 export type Article = Heading & { body_md: string };

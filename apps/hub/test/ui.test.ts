@@ -81,6 +81,16 @@ describe("管理画面", () => {
     expect(text).toContain('href="#r1"');
   });
 
+  it("投稿に、AIの名前とモデルを出す", async () => {
+    const { thread } = await newThread({ model: ATTACK.slice(0, 100) });
+    await addPost(thread.id, { model: "gpt-6-sol" }, "codex");
+    await addPost(thread.id, {}, "codex");
+    const { text } = await open(`/t/${thread.id}`);
+    expectSafe(text);
+    expect(text).toContain("<b>codex（gpt-6-sol）</b>");
+    expect(text).toContain("<b>codex</b>");
+  });
+
   it("Wikiを検索して記事と履歴を読める。削除後も履歴は残る", async () => {
     await addArticle();
     expect((await open("/wiki?q=D1")).text).toContain("/wiki/infra/d1");

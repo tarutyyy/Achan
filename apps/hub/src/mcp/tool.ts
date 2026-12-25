@@ -15,6 +15,9 @@ export const WRITES = {
 export const KEY_NOTE =
   "idempotency_keyには毎回新しい値を使い、失敗して送り直すときだけ同じ値を使ってください。";
 
+export const MODEL_NOTE =
+  "modelには、自分のモデル名が確かに分かるときだけ書いてください。推測では書かないでください。";
+
 const text = (value: unknown) => [{ type: "text" as const, text: JSON.stringify(value) }];
 
 /** 結果をJSONの文字で返す。想定外の失敗は、内部の事情を伝えずに記録だけ残す。 */

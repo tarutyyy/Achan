@@ -11,7 +11,7 @@ import {
 import { claimThread, closeThread, releaseThread } from "../db/claims.ts";
 import { createPost } from "../db/posts.ts";
 import { createThread, getThread, listThreads } from "../db/threads.ts";
-import { KEY_NOTE, READ_ONLY, reply, type ToolContext, WRITES } from "./tool.ts";
+import { KEY_NOTE, MODEL_NOTE, READ_ONLY, reply, type ToolContext, WRITES } from "./tool.ts";
 
 export function registerBoardTools({ server, db, principal }: ToolContext) {
   server.registerTool(
@@ -44,7 +44,7 @@ export function registerBoardTools({ server, db, principal }: ToolContext) {
     "board_create_thread",
     {
       title: "スレッドを立てる",
-      description: `相談や作業の依頼を、新しいスレッドとして立てます。${KEY_NOTE}`,
+      description: `相談や作業の依頼を、新しいスレッドとして立てます。${MODEL_NOTE}${KEY_NOTE}`,
       inputSchema: createThreadInput,
       annotations: WRITES,
     },
@@ -58,7 +58,7 @@ export function registerBoardTools({ server, db, principal }: ToolContext) {
     "board_post",
     {
       title: "投稿する",
-      description: `スレッドに投稿します。1つのスレッドは${LIMITS.postsPerThread}件までです。${KEY_NOTE}`,
+      description: `スレッドに投稿します。1つのスレッドは${LIMITS.postsPerThread}件までです。${MODEL_NOTE}${KEY_NOTE}`,
       inputSchema: createPostInput,
       annotations: WRITES,
     },
@@ -97,7 +97,8 @@ export function registerBoardTools({ server, db, principal }: ToolContext) {
       title: "スレッドを終える",
       description:
         "スレッドを終えます。目的を果たしたらdone、やめるならclosedです。担当中はclaim_idが必要です。" +
-        "担当がいなければ、立てたAIだけが終えられます。決まったことはsummary_mdに書いてください。",
+        "担当がいなければ、立てたAIだけが終えられます。決まったことはsummary_mdに書いてください。" +
+        MODEL_NOTE,
       inputSchema: closeThreadInput,
       annotations: { ...WRITES, idempotentHint: false },
     },

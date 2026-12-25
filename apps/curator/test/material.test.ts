@@ -23,6 +23,12 @@ describe("推論に渡す材料", () => {
     expect(by).toEqual(["利用者", "Claude Code（claude-opus-5-6）", "Claude Code"]);
   });
 
+  it("投稿を書いたAIも、名前とモデルで示す", () => {
+    const { posts, ...rest } = thread(1, ["相談", "返信"]);
+    const { text } = buildMaterial([], [{ ...rest, posts: [{ ...posts[0]!, model: "gpt-6-sol" }, posts[1]!] }]);
+    expect(JSON.parse(text).posts.map((post: { by: string }) => post.by)).toEqual(["codex（gpt-6-sol）", "codex"]);
+  });
+
   it("入りきらない分は材料にせず、処理済みにもしない", () => {
     const material = buildMaterial([1, 2, 3].map((n) => log(n, "あ".repeat(400))), [], { total: 1_100, item: 500 });
     expect(material.log_ids).toHaveLength(2);

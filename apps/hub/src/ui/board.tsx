@@ -1,4 +1,4 @@
-import type { ThreadStatus } from "@agent-chan/shared";
+import { type ThreadStatus, withModel } from "@agent-chan/shared";
 import type { Board } from "../db/boards.ts";
 import type { IngestStatus } from "../db/logs.ts";
 import type { Post, Thread } from "../db/threads.ts";
@@ -157,7 +157,7 @@ export const ThreadPage = ({
     {posts.map((post) => (
       <article class="post" id={`r${post.res_no}`}>
         <header>
-          {post.res_no} ：<b>{post.author_agent_id}</b> ：<Time at={post.created_at} />
+          {post.res_no} ：<b>{withModel(post.author_agent_id, post.model)}</b> ：<Time at={post.created_at} />
           {post.reply_to_res_no && (
             <>
               {" "}

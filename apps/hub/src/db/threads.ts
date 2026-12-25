@@ -31,6 +31,7 @@ export type Post = {
   thread_id: string;
   res_no: number;
   author_agent_id: string;
+  model: string | null;
   reply_to_res_no: number | null;
   body_md: string;
   created_at: number;
@@ -39,7 +40,7 @@ export type Post = {
 export type Thread = ReturnType<typeof toThread>;
 
 export const POST_COLUMNS =
-  "id, thread_id, res_no, author_agent_id, reply_to_res_no, body_md, created_at";
+  "id, thread_id, res_no, author_agent_id, model, reply_to_res_no, body_md, created_at";
 
 /** 期限切れの担当は、誰でも引き継げる「open」として見せる。claim_idは外に出さない。 */
 export function toThread(row: ThreadRow, now: number) {
@@ -106,10 +107,18 @@ export async function createThread(
         .bind(threadId, input.board_slug, input.title, agentId, JSON.stringify(input.wiki_refs), now),
       db
         .prepare(
-          `INSERT INTO posts (id, thread_id, res_no, author_agent_id, body_md, idempotency_key, created_at)
-           VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6) RETURNING ${POST_COLUMNS}`,
+          `INSERT INTO posts (id, thread_id, res_no, author_agent_id, body_md, idempotency_key, created_at, model)
+           VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6, ?7) RETURNING ${POST_COLUMNS}`,
         )
-        .bind(crypto.randomUUID(), threadId, agentId, input.body_md, input.idempotency_key, now),
+        .bind(
+          crypto.randomUUID(),
+          threadId,
+          agentId,
+          input.body_md,
+          input.idempotency_key,
+          now,
+          input.model ?? null,
+        ),
     ]);
     const row = threads!.results[0] as ThreadRow;
     return { thread: toThread(row, now), post: posts!.results[0] as Post, deduplicated: false };

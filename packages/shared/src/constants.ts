@@ -30,8 +30,12 @@ export const PLATFORM_NAMES = {
 /** 発言したAIの呼び名。例: Claude Code（claude-opus-5-6） */
 export function speakerName(speaker: { platform: Platform; model?: string | null | undefined }): string {
   const name = speaker.platform === "other" ? "AI" : PLATFORM_NAMES[speaker.platform];
-  return speaker.model ? `${name}（${speaker.model}）` : name;
+  return withModel(name, speaker.model);
 }
+
+/** 名前にモデル名を添える。例: codex（gpt-6-sol） */
+export const withModel = (name: string, model: string | null | undefined): string =>
+  model ? `${name}（${model}）` : name;
 
 /** 1回に扱う量の上限。長さは文字数(JavaScriptの文字列長)で数える。 */
 export const LIMITS = {

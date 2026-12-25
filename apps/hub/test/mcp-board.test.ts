@@ -36,6 +36,19 @@ describe("MCPからの掲示板への書き込み", () => {
     expect(await callJson("board_release", { thread_id, claim_id }, "bob")).toMatchObject({ status: "open" });
   });
 
+  it("書いたAIのモデル名を、作成・返信・完了メモのすべてに残す", async () => {
+    const first = { board_slug: "dev", title: "相談", body_md: "本文", idempotency_key: uniqueKey(), model: "claude-opus-5-6" };
+    const { thread_id } = await callJson("board_create_thread", first, "alice");
+    const post = { thread_id, body_md: "返事", idempotency_key: uniqueKey() };
+    await callJson("board_post", { ...post, model: "gpt-6-sol" }, "bob");
+    // 送り直しでモデル名が違っても、増えず、最初の値が残る
+    expect(await callJson("board_post", post, "bob")).toMatchObject({ deduplicated: true });
+    await callJson("board_post", { ...post, idempotency_key: uniqueKey() }, "bob");
+    await callJson("board_close", { thread_id, status: "done", summary_md: "決定", model: "claude-opus-5-6" }, "alice");
+    const { posts } = await callJson("board_get_thread", { thread_id }, "alice");
+    expect(posts.map((p: { model: string | null }) => p.model)).toEqual(["claude-opus-5-6", "gpt-6-sol", null, "claude-opus-5-6"]);
+  });
+
   it("名前を偽って書けない", async () => {
     const { thread_id } = await create("alice");
     for (const extra of [{ author_agent_id: "bob" }, { agent_id: "bob" }]) {

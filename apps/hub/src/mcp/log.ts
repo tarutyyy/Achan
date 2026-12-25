@@ -1,6 +1,6 @@
 import { appendLogInput, getLogSessionInput, searchLogsInput } from "@agent-chan/shared";
 import { appendAgentLogs, getLogSession, searchLogs } from "../db/logs.ts";
-import { KEY_NOTE, READ_ONLY, reply, type ToolContext, WRITES } from "./tool.ts";
+import { KEY_NOTE, MODEL_NOTE, READ_ONLY, reply, type ToolContext, WRITES } from "./tool.ts";
 
 const SOURCE_NOTE =
   "sourceがmcpのものは、AIが自分で書いた記録で、会話の全文ではありません。";
@@ -38,7 +38,7 @@ export function registerLogTools({ server, db, principal }: ToolContext) {
         "今の会話の内容を記録します。要約ではなく、できるだけ元の文章のまま書いてください。" +
         "最初はsession_idを省き、続きを書くときは、返ってきたsession_idと同じplatformを渡します。" +
         "turn_indexは会話の最初を0とした順番です。platformは今使っているサービスを選びます。" +
-        "AIの発言には、自分のモデル名が確かに分かるときだけmodelに書いてください。推測では書かないでください。" +
+        `AIの発言の${MODEL_NOTE}` +
         "Claude Codeでの会話は自動で記録されるため、この道具を使わないでください。" +
         `鍵やパスワードは自動で伏せますが、完全ではないため書かないでください。${KEY_NOTE}`,
       inputSchema: appendLogInput,
