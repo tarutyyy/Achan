@@ -71,6 +71,8 @@ export const searchMemoriesInput = z.strictObject({
   limit: limit(LIMITS.memorySearch),
 });
 export const listMemoriesInput = z.strictObject({
+  /** 名前の前半。「agent-chan」なら「agent-chan/…」の記事に絞る。 */
+  prefix: memorySlug.optional(),
   cursor: cursor.optional(),
   limit: limit(LIMITS.memoryIndex),
 });
@@ -85,10 +87,10 @@ const proposalContent = {
   body_md: text(LIMITS.wikiBodyLength),
   tags: tags.default([]),
 };
-const baseVersion = z.int().min(1);
-/** 更新と削除では、どの版を読んで提案したかを必ず添える。 */
 /** 承認の前に、オーナーが直した内容。 */
 export const proposalEditInput = z.strictObject(proposalContent);
+const baseVersion = z.int().min(1);
+/** 更新と削除では、どの版を読んで提案したかを必ず添える。 */
 export const proposalInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), ...proposalBase, ...proposalContent }),
   z.strictObject({

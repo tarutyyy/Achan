@@ -1,13 +1,14 @@
 import {
   getMemoryInput,
   LIMITS,
+  listMemoriesInput,
   type ProposalInput,
   type ProposeMemoryInput,
   proposeMemoryInput,
   searchMemoriesInput,
 } from "@agent-chan/shared";
 import { assertRefsExist } from "../db/curation.ts";
-import { getMemory, searchMemories } from "../db/memories.ts";
+import { getMemory, listMemories, searchMemories } from "../db/memories.ts";
 import { submitProposal } from "../db/proposals.ts";
 import { KEY_NOTE, READ_ONLY, reply, type ToolContext, WRITES } from "./tool.ts";
 
@@ -20,16 +21,30 @@ function toProposal(input: ProposeMemoryInput, agentId: string): ProposalInput {
 export function registerMemoryTools({ server, db, principal }: ToolContext) {
   const agentId = principal.agent_id;
   server.registerTool(
+    "memory_list",
+    {
+      title: "Wikiの記事を一覧する",
+      description:
+        "共有のWikiの見出しを、slugの順に返します。何が書かれているか分からないときや、検索で見つからないときに使います。" +
+        "prefixに「agent-chan」のような名前の前半を渡すと、その分野に絞れます。user/には、オーナーの好みがあります。" +
+        "続きは、next_cursorをcursorに渡して読みます。",
+      inputSchema: listMemoriesInput,
+      annotations: READ_ONLY,
+    },
+    (input) => reply(() => listMemories(db, input)),
+  );
+  server.registerTool(
     "memory_search",
     {
       title: "Wikiを検索する",
       description:
         "共有のWikiを検索し、記事の見出しと抜粋を返します。空白で区切ると、すべての語を含む記事を探します。" +
+        "1件もなければ、一部の語を含む記事を返し、partial_matchをtrueにします。" +
         "全文はmemory_getで読めます。",
       inputSchema: searchMemoriesInput,
       annotations: READ_ONLY,
     },
-    (input) => reply(async () => ({ memories: await searchMemories(db, input) })),
+    (input) => reply(() => searchMemories(db, input)),
   );
   server.registerTool(
     "memory_get",

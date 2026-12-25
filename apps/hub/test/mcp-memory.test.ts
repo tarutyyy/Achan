@@ -22,11 +22,22 @@ describe("MCPからのWiki", () => {
     expect(status).toBe("pending");
     expect(await count("memories")).toBe(0);
     expect((await call("memory_get", { slug: "infra/d1" })).text).toContain("NOT_FOUND");
-    expect(await callJson("memory_search", { query: "上限" })).toEqual({ memories: [] });
+    expect(await callJson("memory_search", { query: "上限" })).toEqual({ memories: [], partial_match: false });
 
     await approve(proposal_id);
     expect(await callJson("memory_get", { slug: "infra/d1" })).toMatchObject({ body_md: "上限は100個", version: 1 });
     expect((await callJson("memory_search", { query: "D1 上限" })).memories).toMatchObject([{ slug: "infra/d1" }]);
+  });
+
+  it("見出しの一覧を、名前の前半で絞って読める", async () => {
+    for (const target_slug of ["infra/d1", "infra", "infra-old/x", "user/style"]) {
+      await approve((await propose({ target_slug })).proposal_id);
+    }
+    const slugs = async (extra: Record<string, unknown>) =>
+      (await callJson("memory_list", extra)).memories.map((m: { slug: string }) => m.slug);
+    expect(await slugs({})).toEqual(["infra", "infra-old/x", "infra/d1", "user/style"]);
+    expect(await slugs({ prefix: "infra" })).toEqual(["infra", "infra/d1"]);
+    expect(await slugs({ prefix: "none" })).toEqual([]);
   });
 
   it("根拠に、提案したAIの名前が必ず残る。偽れない", async () => {

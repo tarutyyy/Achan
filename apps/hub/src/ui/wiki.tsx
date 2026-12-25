@@ -6,7 +6,7 @@ import { Markdown, Page, Time, wikiPath } from "./layout.tsx";
 type Memory = Awaited<ReturnType<typeof getMemory>>;
 type Revisions = Awaited<ReturnType<typeof listRevisions>>;
 type Entry = Awaited<ReturnType<typeof listMemories>>["memories"][number] &
-  Partial<Awaited<ReturnType<typeof searchMemories>>[number]>;
+  Partial<Awaited<ReturnType<typeof searchMemories>>["memories"][number]>;
 
 const ACTION_NAMES = { create: "作成", update: "更新", delete: "削除" } as const;
 const REF_NAMES = { log: "会話", post: "投稿", thread: "スレッド", agent: "AI" } as const;
@@ -26,6 +26,7 @@ export const WikiListPage = (props: {
   entries: Entry[];
   query: string;
   error?: string | undefined;
+  isPartial?: boolean | undefined;
   next: string | null;
 }) => (
   <Page title="Wiki" section="/wiki">
@@ -35,6 +36,9 @@ export const WikiListPage = (props: {
       <button>検索</button>
     </form>
     {props.error && <p class="alert">{props.error}</p>}
+    {props.isPartial && (
+      <p class="alert">すべての語を含む記事はありません。一部の語を含む記事を表示しています。</p>
+    )}
     {props.entries.length === 0 ? (
       <p class="empty">{props.query ? "見つかりませんでした。" : "記事はまだありません。"}</p>
     ) : (

@@ -1,6 +1,6 @@
 import type { ListMemoriesInput, SearchMemoriesInput, SourceRef } from "@agent-chan/shared";
 import { HubError } from "../errors.ts";
-import { ftsQuery, likePattern, parseQuery, snippet } from "./search.ts";
+import { ftsQuery, likePattern, parseQuery, type SearchTerms, snippet } from "./search.ts";
 import { decodeCursor, paginate } from "./util.ts";
 
 type MemoryRow = {
@@ -47,9 +47,10 @@ export async function listMemories(db: D1Database, input: ListMemoriesInput) {
   const { results } = await db
     .prepare(
       `SELECT slug, title, tags_json, version, updated_at FROM memories
-       WHERE slug > ?1 ORDER BY slug LIMIT ?2`,
+       WHERE slug > ?1 AND (?3 IS NULL OR slug = ?3 OR substr(slug, 1, length(?3) + 1) = ?3 || '/')
+       ORDER BY slug LIMIT ?2`,
     )
-    .bind(after, input.limit + 1)
+    .bind(after, input.limit + 1, input.prefix ?? null)
     .all<Pick<MemoryRow, "slug" | "title" | "tags_json" | "version" | "updated_at">>();
   const page = paginate(results, input.limit, (row) => ({ at: 0, id: row.slug }));
   return {
@@ -61,8 +62,43 @@ export async function listMemories(db: D1Database, input: ListMemoriesInput) {
   };
 }
 
+/** すべての語を含む記事を探す。なければ、一部の語を含む記事で補う。 */
 export async function searchMemories(db: D1Database, input: SearchMemoriesInput) {
   const terms = parseQuery(input.query);
+  const all = await findByAllTerms(db, input, terms);
+  const isPartial = all.length === 0 && terms.fts.length + terms.like.length > 1;
+  const rows = isPartial ? await findBySomeTerms(db, input, terms) : all;
+  return {
+    memories: rows.map((row) => ({
+      slug: row.slug,
+      title: row.title,
+      snippet: snippet(row.body_md, terms),
+      tags: JSON.parse(row.tags_json) as string[],
+      version: row.version,
+      updated_at: row.updated_at,
+    })),
+    partial_match: isPartial && rows.length > 0,
+  };
+}
+
+/** 含む語の多い順に返す。D1のLIKEは長い語を受け付けないため、instrで探す。 */
+async function findBySomeTerms(db: D1Database, input: SearchMemoriesInput, terms: SearchTerms) {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM (
+         SELECT m.*, (SELECT count(*) FROM json_each(?1) t WHERE instr(
+           lower(m.slug || char(10) || m.title || char(10) || m.body_md || char(10) || m.tags_json),
+           lower(t.value)) > 0) AS hits
+         FROM memories m
+         WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM json_each(m.tags_json) WHERE value = ?2))
+       WHERE hits > 0 ORDER BY hits DESC, updated_at DESC, id LIMIT ?3`,
+    )
+    .bind(JSON.stringify([...terms.fts, ...terms.like]), input.tag ?? null, input.limit)
+    .all<MemoryRow>();
+  return results;
+}
+
+async function findByAllTerms(db: D1Database, input: SearchMemoriesInput, terms: SearchTerms) {
   const params: (string | number)[] = [];
   const bind = (value: string | number) => `?${params.push(value)}`;
   const conditions: string[] = [];
@@ -86,12 +122,5 @@ export async function searchMemories(db: D1Database, input: SearchMemoriesInput)
     )
     .bind(...params)
     .all<MemoryRow>();
-  return results.map((row) => ({
-    slug: row.slug,
-    title: row.title,
-    snippet: snippet(row.body_md, terms),
-    tags: JSON.parse(row.tags_json) as string[],
-    version: row.version,
-    updated_at: row.updated_at,
-  }));
+  return results;
 }

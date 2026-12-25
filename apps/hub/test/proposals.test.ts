@@ -50,7 +50,7 @@ describe("更新案の承認", () => {
       [2, "書き足した内容"],
       [1, "最初"],
     ]);
-    expect(await searchMemories(env.DB, { query: "書き足した", limit: 5 })).toHaveLength(1);
+    expect((await searchMemories(env.DB, { query: "書き足した", limit: 5 })).memories).toHaveLength(1);
   });
 
   it("同時に何度承認しても、反映は1回だけ", async () => {

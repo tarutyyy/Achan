@@ -12,7 +12,7 @@ const add = (slug: string, title: string, body: string, tags: string[] = []) =>
     .bind(slug, title, body, JSON.stringify(tags), NOW)
     .run();
 const search = (query: string, input: Partial<SearchMemoriesInput> = {}) =>
-  searchMemories(env.DB, searchMemoriesInput.parse({ query, ...input }));
+  searchMemories(env.DB, searchMemoriesInput.parse({ query, ...input })).then((result) => result.memories);
 const slugs = async (query: string, input: Partial<SearchMemoriesInput> = {}) =>
   (await search(query, input)).map((m) => m.slug).toSorted();
 
@@ -29,8 +29,19 @@ describe("Wikiの検索", () => {
     expect(await slugs("設計")).toEqual(["infra/d1"]);
     expect(await slugs("D1 設計")).toEqual(["infra/d1"]);
     expect(await slugs("d1　データベース")).toEqual(["infra/d1"]);
-    expect(await slugs("データベース レビュー")).toEqual([]);
     expect(await slugs("cloudflare")).toEqual(["infra/agent-chan"]);
+  });
+
+  it("すべての語を含む記事がなければ、一部の語を含む記事を、多く含む順に返す", async () => {
+    await seed();
+    const find = (query: string, tag?: string) =>
+      searchMemories(env.DB, searchMemoriesInput.parse({ query, ...(tag && { tag }) }));
+    const some = await find("CLOUDFLARE データベース 原子的 存在しない語");
+    expect(some.memories.map((m) => m.slug)).toEqual(["infra/d1", "infra/agent-chan"]);
+    expect(some.partial_match).toBe(true);
+    expect((await find("データベース レビュー", "dev")).memories.map((m) => m.slug)).toEqual(["dev/review"]);
+    expect(await find(`${"長".repeat(100)} 100%`)).toEqual({ memories: [], partial_match: false });
+    expect((await find("D1 設計")).partial_match).toBe(false);
   });
 
   it("記号を、検索の命令ではなく文字として扱う", async () => {

@@ -99,10 +99,16 @@ ui.get("/t/:id", async (c) => {
 ui.get("/wiki", async (c) => {
   const query = c.req.query("q")?.trim() ?? "";
   if (query) {
-    const { value = [], error } = await orMessage(() =>
+    const { value, error } = await orMessage(() =>
       searchMemories(c.env.DB, parseInput(searchMemoriesInput, { query, limit: LIMITS.memorySearch.max })),
     );
-    return c.html(<WikiListPage entries={value} query={query} error={error} next={null} />);
+    return c.html(<WikiListPage
+        entries={value?.memories ?? []}
+        query={query}
+        error={error}
+        isPartial={value?.partial_match}
+        next={null}
+      />);
   }
   const input = parseInput(listMemoriesInput, { cursor: c.req.query("cursor") });
   const { memories, next_cursor } = await listMemories(c.env.DB, input);
@@ -119,6 +125,8 @@ ui.get("/wiki/:slug{.+}", async (c) => {
   return c.html(<WikiPage slug={slug} memory={memory} revisions={revisions} />);
 });
 
+const resultCount = z.coerce.number().int().min(0).max(LIMITS.proposalList).optional().catch(undefined);
+const bulkResultQuery = z.object({ approved: resultCount, failed: resultCount });
 ui.get("/proposals", async (c) => {
   const limit = LIMITS.proposalList;
   const proposals = await listPendingProposals(c.env.DB, limit + 1);
@@ -134,8 +142,6 @@ ui.get("/proposals", async (c) => {
     />,
   );
 });
-const resultCount = z.coerce.number().int().min(0).max(LIMITS.proposalList).optional().catch(undefined);
-const bulkResultQuery = z.object({ approved: resultCount, failed: resultCount });
 
 ui.get("/proposals/:id", async (c) => {
   const proposal = await getProposal(c.env.DB, c.req.param("id"));

@@ -12,6 +12,7 @@ describe("MCPの入口", () => {
     expect(readOnly).toEqual([
       "board_list_threads",
       "board_get_thread",
+      "memory_list",
       "memory_search",
       "memory_get",
       "log_search",
@@ -21,6 +22,25 @@ describe("MCPの入口", () => {
       expect(tool.annotations).toMatchObject({ openWorldHint: false });
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
+  });
+
+  it("フックのように、接続の手順を踏まずに道具を1回だけ呼べる", async () => {
+    const response = await SELF.fetch("https://hub.test/mcp", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await issueAgentToken()}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "memory_list", arguments: { limit: 200 } },
+      }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain(String.raw`{\"memories\":[],\"next_cursor\":null}`);
   });
 
   it.each(["2025-11-25", "2025-06-18", "2025-03-26"])("%s版の手順でも接続できる", async (protocolVersion) => {
