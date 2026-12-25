@@ -19,6 +19,14 @@ describe("Claude Codeの設定への追加", () => {
     expect(withoutHook(withHook({}, "node", "/x/hook.mjs"), "/x/hook.mjs")).toEqual({});
   });
 
+  it("Wikiの案内は、選んだときだけ会話の開始時に加え、やめれば消える", () => {
+    expect(withHook(other, "node", "/x/hook.mjs").hooks).not.toHaveProperty("SessionStart");
+    const added = withHook(other, "node", "/x/hook.mjs", true);
+    expect(added.hooks!.SessionStart).toMatchObject([{ matcher: "startup|clear|compact" }]);
+    expect(withHook(added, "node", "/x/hook.mjs").hooks).not.toHaveProperty("SessionStart");
+    expect(withoutHook(added, "/x/hook.mjs")).toEqual(other);
+  });
+
   it("何度入れても増えない", () => {
     const once = withHook(other, "node", "/x/hook.mjs");
     expect(withHook(once, "node", "/x/hook.mjs")).toEqual(once);

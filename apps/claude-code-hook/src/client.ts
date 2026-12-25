@@ -4,6 +4,10 @@ export type Config = {
   token: string;
   /** この場所で始めた会話は記録しない。 */
   exclude_dirs?: string[];
+  /** Wikiの見出しを読むための、agentのトークン。なければ会話の開始時に何も渡さない。 */
+  read_token?: string;
+  /** フォルダ名と記事の名前が違うときの対応。例: { "/home/me/Git/Achan": "agent-chan" } */
+  wiki_prefixes?: Record<string, string>;
 };
 
 /** 送信に失敗した。retryableなら、時間を空ければ直る見込みがある。 */

@@ -1,4 +1,5 @@
 // 使い方: pnpm hook:install [--url https://…]  ／  pnpm hook:uninstall
+// Wikiの見出しも会話の開始時に渡すときは、続けて pnpm hook:install --wiki を実行し、agentのトークンを渡す。
 // トークンは標準入力から受け取る。引数にすると、コマンドの履歴に残るため。
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { accessSync, constants, realpathSync } from "node:fs";
@@ -12,6 +13,7 @@ import { type Settings, withHook, withoutHook } from "./settings.ts";
 const { values } = parseArgs({
   options: {
     url: { type: "string", default: "https://achan.tarutyyy.boo" },
+    wiki: { type: "boolean", default: false },
     uninstall: { type: "boolean", default: false },
   },
 });
@@ -65,6 +67,10 @@ if (values.uninstall) {
   const config = await readJson<Record<string, unknown>>(configPath);
   const token = process.stdin.isTTY ? "" : (await text(process.stdin)).trim();
   if (!token && !config) throw new Error("ingest用のトークンを標準入力で渡してください");
+  if (values.wiki && !config) throw new Error("先に、--wikiを付けずに記録の設定を済ませてください");
+  if (values.wiki && !token) throw new Error("agent用のトークンを標準入力で渡してください");
+  const tokens = token ? { [values.wiki ? "read_token" : "token"]: token } : {};
+  const next = { exclude_dirs: [], ...config, url: values.url, ...tokens };
 
   await build({
     entryPoints: [join(import.meta.dirname, "../src/main.ts")],
@@ -75,10 +81,9 @@ if (values.uninstall) {
     target: "node22",
     logLevel: "error",
   });
-  await writePrivate(
-    configPath,
-    `${JSON.stringify({ exclude_dirs: [], ...config, url: values.url, ...(token && { token }) }, null, 2)}\n`,
-  );
-  await saveSettings((settings) => withHook(settings, node, script));
+  await writePrivate(configPath, `${JSON.stringify(next, null, 2)}\n`);
+  const showsWiki = "read_token" in next;
+  await saveSettings((settings) => withHook(settings, node, script, showsWiki));
   console.log(`Claude Codeの会話を ${values.url} に記録します。次の応答から始まります`);
+  if (showsWiki) console.log("次に始める会話から、Wikiの見出しをClaudeに渡します");
 }

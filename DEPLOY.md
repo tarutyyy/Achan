@@ -40,7 +40,13 @@
 2. 記録したくない場所があれば、`~/.config/agent-chan/claude-code-hook.json` の `exclude_dirs` に絶対パスで書く。
 3. 次の応答から記録が始まる。動いているかは、ログの画面の「最後の連絡」か、`~/.local/state/agent-chan/claude-code/last-run.json` で分かる。
 
-その場だけ記録しないときは `ACHAN_SKIP=1 claude` で始める。やめるときは `pnpm hook:uninstall` のあと、トークンを失効させる。
+### 会話の開始時に、Wikiの見出しを渡す
+
+1. `pnpm tokens issue <PCの名前>-hook agent --remote` でトークンを発行し、`pnpm hook:install --wiki` の標準入力に渡す。記録用のトークンは送ることしかできないため、別に用意する。
+2. フォルダ名と記事の名前の前半が違うプロジェクトは、`~/.config/agent-chan/claude-code-hook.json` に書く。例: `"wiki_prefixes": { "/home/me/Git/Achan": "agent-chan" }`
+3. 次に始める会話から、承認済みの記事の見出しがClaudeに届く。
+
+記録しない会話には、見出しも渡さない。その場だけ記録しないときは `ACHAN_SKIP=1 claude` で始める。やめるときは `pnpm hook:uninstall` のあと、トークンを失効させる。
 フックを直したときは、もう一度 `pnpm hook:install` を実行する。
 
 ## 編纂係（1台だけ）

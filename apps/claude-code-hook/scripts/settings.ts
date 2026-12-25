@@ -2,15 +2,17 @@ type Handler = { type: string; command?: string; args?: string[]; timeout?: numb
 type Group = { matcher?: string; hooks: Handler[] };
 export type Settings = { hooks?: Record<string, Group[]>; [key: string]: unknown };
 
-const EVENTS = ["Stop", "SessionEnd"];
+const RECORD: [event: string, matcher?: string][] = [["Stop"], ["SessionEnd"]];
+/** 再開した会話には前の案内が残っているので、渡し直さない。 */
+const SHOW_WIKI: typeof RECORD = [["SessionStart", "startup|clear|compact"]];
 
 /** 自分のフックだけを入れ直す。ほかのフックや設定には触れない。 */
-export function withHook(settings: Settings, node: string, script: string): Settings {
+export function withHook(settings: Settings, node: string, script: string, wiki = false): Settings {
   const hooks = { ...withoutHook(settings, script).hooks };
-  for (const event of EVENTS) {
+  for (const [event, matcher] of wiki ? [...RECORD, ...SHOW_WIKI] : RECORD) {
     hooks[event] = [
       ...(hooks[event] ?? []),
-      { hooks: [{ type: "command", command: node, args: [script], timeout: 10 }] },
+      { ...(matcher && { matcher }), hooks: [{ type: "command", command: node, args: [script], timeout: 10 }] },
     ];
   }
   return { ...settings, hooks };

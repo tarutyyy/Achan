@@ -6,6 +6,7 @@ import { text } from "node:stream/consumers";
 import { Client, type Config } from "./client.ts";
 import { sendAll } from "./send.ts";
 import { isSessionId, Sessions } from "./state.ts";
+import { describeWiki, fetchHeadings, projectMatcher } from "./wiki.ts";
 
 const VERSION = "0.1.0";
 /** 会話ファイルへの書き込みは、フックより少し遅れることがある。 */
@@ -20,20 +21,47 @@ const readConfig = async () => JSON.parse(await readFile(configPath, "utf8")) as
 const isInside = (path: string, dir: string) =>
   resolve(path) === resolve(dir) || resolve(path).startsWith(resolve(dir) + sep);
 
-/** Claude Codeから呼ばれる。印だけを付けて、送信は別のプロセスに任せ、すぐに終わる。 */
+type HookInput = Record<string, unknown>;
+
+const isExcluded = (input: HookInput, config: Config) => {
+  const places = [input.cwd, process.env.CLAUDE_PROJECT_DIR].filter((v) => typeof v === "string");
+  return (
+    process.env.ACHAN_SKIP === "1" ||
+    places.some((place) => (config.exclude_dirs ?? []).some((dir) => isInside(place, dir)))
+  );
+};
+
 async function onHook() {
-  const input = JSON.parse(await text(process.stdin)) as Record<string, unknown>;
+  const input = JSON.parse(await text(process.stdin)) as HookInput;
+  await (input.hook_event_name === "SessionStart" ? showWiki(input) : record(input));
+}
+
+/** 会話の開始時に、Wikiの見出しを渡す。標準出力に書いたものがClaudeに届く。 */
+async function showWiki(input: HookInput) {
+  const config = await readConfig();
+  const { read_token, url, wiki_prefixes } = config;
+  if (!read_token || typeof input.cwd !== "string" || isExcluded(input, config)) return;
+  const [headings, isProject] = await Promise.all([
+    fetchHeadings({ url, read_token }),
+    projectMatcher(input.cwd, wiki_prefixes),
+  ]);
+  const additionalContext = describeWiki(headings, isProject);
+  if (additionalContext === null) return;
+  process.stdout.write(
+    JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } }),
+  );
+}
+
+/** 応答のたびに呼ばれる。印だけを付けて、送信は別のプロセスに任せ、すぐに終わる。 */
+async function record(input: HookInput) {
   const { session_id, transcript_path } = input;
   if (!isSessionId(session_id) || typeof transcript_path !== "string") return;
 
   const config = await readConfig();
-  const places = [input.cwd, process.env.CLAUDE_PROJECT_DIR].filter((v) => typeof v === "string");
   await new Sessions(stateDir).touch({
     session_id,
     path: transcript_path,
-    excluded:
-      process.env.ACHAN_SKIP === "1" ||
-      places.some((place) => (config.exclude_dirs ?? []).some((dir) => isInside(place, dir))),
+    excluded: isExcluded(input, config),
     now: Date.now(),
   });
   spawn(process.execPath, [process.argv[1]!, "send"], { detached: true, stdio: "ignore" }).unref();
