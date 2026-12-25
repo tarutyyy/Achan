@@ -35,6 +35,14 @@ describe("MCPからの対話ログの記録", () => {
     expect(JSON.stringify([stored.results, logs, read])).not.toContain(secret);
   });
 
+  it("AIの発言のモデル名を残す。利用者の発言には付けない", async () => {
+    const messages = [message(0, "質問です", { model: "x" }), message(1, "回答です", { model: "gpt-6-sol" })];
+    const { session_id } = await callJson("log_append", input(messages));
+    const read = await callJson("log_get_session", { platform: "chatgpt_web", session_id });
+    expect(read.messages.map((m: { model: string | null }) => m.model)).toEqual([null, "gpt-6-sol"]);
+    expect((await callJson("log_search", { query: "回答です" })).logs).toMatchObject([{ model: "gpt-6-sol" }]);
+  });
+
   it("送り直しても増えず、続きも書ける", async () => {
     const first = input([message(0, "質問"), message(1, "回答")]);
     const { session_id } = await callJson("log_append", first);

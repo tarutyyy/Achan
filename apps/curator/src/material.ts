@@ -1,4 +1,4 @@
-import type { SourceRef } from "@agent-chan/shared";
+import { type SourceRef, speakerName } from "@agent-chan/shared";
 import type { Log, Thread } from "./hub.ts";
 
 /** 1回の推論に渡す量の目安。Claude Proの利用枠を、普段の作業と分け合うため。 */
@@ -42,10 +42,9 @@ export function buildMaterial(logs: Log[], threads: Thread[], budget = BUDGET): 
   for (const [index, log] of logs.entries()) {
     const value = {
       kind: "log",
-      service: log.platform,
       session: log.session_title ?? log.session_id,
       turn: log.turn_index,
-      by: log.role,
+      by: log.role === "user" ? "利用者" : speakerName(log),
       text: shorten(log.content, budget.item),
     };
     if (!add(`L${index + 1}`, { type: "log", id: log.id }, value)) break;

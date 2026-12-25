@@ -50,10 +50,10 @@ export function addPost(thread_id: string, input: Partial<CreatePostInput> = {},
 /** 発言の一覧から、番号とハッシュを付けて保存する。 */
 export async function addLogs(
   contents: string[],
-  input: Partial<Omit<AppendLogsInput, "messages">> & { key?: (index: number) => string } = {},
+  input: Partial<Omit<AppendLogsInput, "messages">> & { key?: (index: number) => string; model?: string } = {},
   now = NOW,
 ) {
-  const { key = (i: number) => `m${i}`, ...rest } = input;
+  const { key = (i: number) => `m${i}`, model, ...rest } = input;
   const messages = await Promise.all(
     contents.map(async (content, i) => ({
       message_key: key(i),
@@ -62,6 +62,7 @@ export async function addLogs(
       part_count: 1,
       turn_index: i,
       role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
+      ...(model && { model }),
       content,
     })),
   );

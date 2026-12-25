@@ -60,17 +60,6 @@ export const Time = ({ at }: { at: number }) => (
   <time datetime={new Date(at).toISOString()}>{formatter.format(at)}</time>
 );
 
-export const PLATFORM_NAMES = {
-  gemini_web: "Gemini",
-  claude_web: "Claude",
-  chatgpt_web: "ChatGPT",
-  claude_code: "Claude Code",
-  antigravity: "Antigravity",
-  codex: "Codex",
-  opencode: "OpenCode",
-  other: "その他",
-} as const;
-
 export const wikiPath = (slug: string) => `/wiki/${slug}`;
 export const sessionPath = (platform: string, sessionId: string) =>
   `/logs/${platform}/${encodeURIComponent(sessionId)}`;

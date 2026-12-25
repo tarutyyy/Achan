@@ -1,5 +1,6 @@
+import { PLATFORM_NAMES } from "@agent-chan/shared";
 import { CURATOR, type IngestStatus } from "../db/logs.ts";
-import { PLATFORM_NAMES, Time } from "./layout.tsx";
+import { Time } from "./layout.tsx";
 
 /** 記録元が報告するエラーと、オーナーができること。 */
 const CAUSES: Record<string, string> = {

@@ -34,8 +34,8 @@ export async function appendLogs(db: D1Database, input: AppendLogsInput, now: nu
   const statement = db.prepare(
     `INSERT INTO interaction_logs
        (id, platform, source, session_id, session_title, message_key, content_hash, part_index,
-        part_count, turn_index, role, content, message_at, received_at, skip_curation)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
+        part_count, turn_index, role, content, message_at, received_at, skip_curation, model)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16
      WHERE NOT EXISTS (
          SELECT 1 FROM log_exclusions WHERE platform = ?2 AND session_id = ?4)
        AND NOT EXISTS (
@@ -62,6 +62,8 @@ export async function appendLogs(db: D1Database, input: AppendLogsInput, now: nu
         m.message_at ?? null,
         now,
         input.skip_curation ? 1 : 0,
+        // 利用者の発言に、モデル名は付けない
+        m.role === "assistant" ? (m.model ?? null) : null,
       ),
     ),
     db
@@ -211,6 +213,7 @@ type LogRow = {
   part_count: number;
   turn_index: number;
   role: "user" | "assistant";
+  model: string | null;
   content: string;
   message_at: number | null;
   received_at: number;
@@ -260,6 +263,7 @@ export async function searchLogs(db: D1Database, input: SearchLogsInput) {
       session_title: row.session_title,
       turn_index: row.turn_index,
       role: row.role,
+      model: row.model,
       at: row.message_at ?? row.received_at,
       snippet: snippet(row.content, terms),
     })),
@@ -290,6 +294,7 @@ export async function listUnprocessedLogs(db: D1Database, input: UnprocessedLogs
       part_count: row.part_count,
       turn_index: row.turn_index,
       role: row.role,
+      model: row.model,
       content: row.content,
       message_at: row.message_at,
       received_at: row.received_at,
@@ -300,7 +305,7 @@ export async function listUnprocessedLogs(db: D1Database, input: UnprocessedLogs
 
 type SessionRow = Pick<
   LogRow,
-  "seq" | "id" | "source" | "session_title" | "turn_index" | "role" | "content" | "message_at"
+  "seq" | "id" | "source" | "session_title" | "turn_index" | "role" | "model" | "content" | "message_at"
 > & { length: number };
 
 /**
@@ -317,7 +322,7 @@ export async function getLogSession(db: D1Database, input: GetLogSessionInput) {
   }
   const { results: rows } = await db
     .prepare(
-      `SELECT l.seq, l.id, l.source, l.session_title, l.turn_index, l.role, l.message_at,
+      `SELECT l.seq, l.id, l.source, l.session_title, l.turn_index, l.role, l.model, l.message_at,
          length(l.content) AS length,
          substr(l.content, 1 + CASE WHEN l.seq = ?4 THEN ?5 ELSE 0 END, ?6) AS content
        FROM interaction_logs l
@@ -356,6 +361,7 @@ export async function getLogSession(db: D1Database, input: GetLogSessionInput) {
       source: row.source,
       turn_index: row.turn_index,
       role: row.role,
+      model: row.model,
       message_at: row.message_at,
       content: content.join(""),
       truncated: end < row.length,

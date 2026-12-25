@@ -13,6 +13,7 @@ export type Log = {
   part_count: number;
   turn_index: number;
   role: "user" | "assistant";
+  model: string | null;
   content: string;
   message_at: number | null;
   received_at: number;

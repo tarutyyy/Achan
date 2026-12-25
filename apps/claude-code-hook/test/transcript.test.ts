@@ -37,6 +37,18 @@ describe("会話の読み取り", () => {
     expect(result.unreadable).toBe(0);
   });
 
+  it("AIの発言にモデル名を付ける。Claude Code自身が作った発言には付けない", async () => {
+    const say = (text: string, model: unknown) =>
+      line({ type: "assistant", uuid: text, sessionId: "s1", message: { model, content: [{ type: "text", text }] } });
+    const { utterances } = await read([
+      user("質問"),
+      say("答え", "claude-opus-5-6"),
+      say("エラー", "<synthetic>"),
+      say("長い", "a".repeat(101)),
+    ]);
+    expect(utterances.map((u) => u.model)).toEqual([undefined, "claude-opus-5-6", undefined, undefined]);
+  });
+
   it("AIの作業中に送った発言も取り出す", async () => {
     const result = await read([
       user("はじめて"),

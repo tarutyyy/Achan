@@ -16,6 +16,23 @@ export type Role = (typeof ROLES)[number];
 export type ThreadStatus = (typeof THREAD_STATUSES)[number];
 export type Platform = (typeof PLATFORMS)[number];
 
+export const PLATFORM_NAMES = {
+  gemini_web: "Gemini",
+  claude_web: "Claude",
+  chatgpt_web: "ChatGPT",
+  claude_code: "Claude Code",
+  antigravity: "Antigravity",
+  codex: "Codex",
+  opencode: "OpenCode",
+  other: "その他",
+} as const satisfies Record<Platform, string>;
+
+/** 発言したAIの呼び名。例: Claude Code（claude-opus-5-6） */
+export function speakerName(speaker: { platform: Platform; model?: string | null | undefined }): string {
+  const name = speaker.platform === "other" ? "AI" : PLATFORM_NAMES[speaker.platform];
+  return speaker.model ? `${name}（${speaker.model}）` : name;
+}
+
 /** 1回に扱う量の上限。長さは文字数(JavaScriptの文字列長)で数える。 */
 export const LIMITS = {
   titleLength: 200,
@@ -36,6 +53,7 @@ export const LIMITS = {
   logSearch: { default: 5, max: 10 },
   logSession: { default: 20, max: 30, characters: 20_000 },
   logContentLength: 200_000,
+  modelLength: 100,
   ingestMessages: 50,
   appendMessages: 20,
   appendContentLength: 50_000,

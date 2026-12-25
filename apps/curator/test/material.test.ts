@@ -14,6 +14,15 @@ describe("推論に渡す材料", () => {
     expect(material.text).toContain("返信");
   });
 
+  it("誰の発言かを、AIの名前とモデルで示す", () => {
+    const { text } = buildMaterial(
+      [log(1, "質問"), log(2, "答え", { role: "assistant", model: "claude-opus-5-6" }), log(3, "前の答え", { role: "assistant" })],
+      [],
+    );
+    const by = text.split("\n").map((item) => JSON.parse(item).by);
+    expect(by).toEqual(["利用者", "Claude Code（claude-opus-5-6）", "Claude Code"]);
+  });
+
   it("入りきらない分は材料にせず、処理済みにもしない", () => {
     const material = buildMaterial([1, 2, 3].map((n) => log(n, "あ".repeat(400))), [], { total: 1_100, item: 500 });
     expect(material.log_ids).toHaveLength(2);

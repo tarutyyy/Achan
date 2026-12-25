@@ -114,6 +114,8 @@ export const getMemoryInput = z.strictObject({ slug: memorySlug });
 
 // 対話ログ
 const logRole = z.enum(["user", "assistant"]);
+/** 発言したAIのモデル名。分からなければ省く。 */
+const model = text(LIMITS.modelLength);
 const sessionId = text(200);
 export const ingestMessage = z
   .strictObject({
@@ -123,6 +125,7 @@ export const ingestMessage = z
     part_count: z.int().min(1).max(1_000).default(1),
     turn_index: z.int().min(0),
     role: logRole,
+    model: model.optional(),
     content: z.string().min(1).max(LIMITS.logContentLength),
     message_at: timestamp.optional(),
   })
@@ -165,6 +168,7 @@ export const appendLogInput = z.strictObject({
       z.strictObject({
         turn_index: z.int().min(0),
         role: logRole,
+        model: model.optional(),
         content: z.string().min(1).max(LIMITS.appendContentLength),
         message_key: text(200).optional(),
         message_at: timestamp.optional(),

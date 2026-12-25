@@ -1,4 +1,4 @@
-import { type Platform, PLATFORMS } from "@agent-chan/shared";
+import { type Platform, PLATFORM_NAMES, PLATFORMS, speakerName } from "@agent-chan/shared";
 import type {
   getLogSession,
   IngestStatus,
@@ -8,7 +8,7 @@ import type {
 } from "../db/logs.ts";
 import { Form } from "./form.tsx";
 import { IngestList } from "./ingest.tsx";
-import { Markdown, Page, PLATFORM_NAMES, sessionPath, Time } from "./layout.tsx";
+import { Markdown, Page, sessionPath, Time } from "./layout.tsx";
 
 type Hits = Awaited<ReturnType<typeof searchLogs>>["logs"];
 type Sessions = Awaited<ReturnType<typeof listLogSessions>>["sessions"];
@@ -55,7 +55,8 @@ export const LogListPage = (props: {
             <Source source={hit.source} />
             <p>{hit.snippet}</p>
             <p class="meta">
-              {PLATFORM_NAMES[hit.platform]} ・ {hit.role === "user" ? "自分" : "AI"} ・ <Time at={hit.at} />
+              {hit.role === "user" ? `${PLATFORM_NAMES[hit.platform]} ・ 自分` : speakerName(hit)} ・{" "}
+              <Time at={hit.at} />
             </p>
           </li>
         ))}
@@ -101,7 +102,12 @@ export const LogSessionPage = ({
       {session.messages.map((message) => (
         <article class="post">
           <header>
-            {message.turn_index} ：<b>{message.role === "user" ? "自分" : "AI"}</b>
+            {message.turn_index} ：{" "}
+            <b>
+              {message.role === "user"
+                ? "自分"
+                : speakerName({ platform: session.platform, model: message.model })}
+            </b>
             {message.message_at && (
               <>
                 {" "}

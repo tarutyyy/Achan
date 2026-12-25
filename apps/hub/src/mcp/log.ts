@@ -38,6 +38,7 @@ export function registerLogTools({ server, db, principal }: ToolContext) {
         "今の会話の内容を記録します。要約ではなく、できるだけ元の文章のまま書いてください。" +
         "最初はsession_idを省き、続きを書くときは、返ってきたsession_idと同じplatformを渡します。" +
         "turn_indexは会話の最初を0とした順番です。platformは今使っているサービスを選びます。" +
+        "AIの発言には、自分のモデル名が確かに分かるときだけmodelに書いてください。推測では書かないでください。" +
         "Claude Codeでの会話は自動で記録されるため、この道具を使わないでください。" +
         `鍵やパスワードは自動で伏せますが、完全ではないため書かないでください。${KEY_NOTE}`,
       inputSchema: appendLogInput,

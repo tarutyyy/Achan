@@ -101,6 +101,16 @@ describe("管理画面", () => {
     expect((await open("/logs/claude_code/s1")).text).toContain("データベースの話");
   });
 
+  it("AIの発言には、サービスの名前とモデルを出す。自分の発言には出さない", async () => {
+    await addLogs(["データベースの質問", "データベースの回答"], { model: "claude-opus-5-6" });
+    await addLogs(["前の質問", "前の回答"], { session_id: "s2" });
+    const { text } = await open("/logs/claude_code/s1");
+    expect(text.match(/Claude Code（claude-opus-5-6）/g)).toHaveLength(1);
+    expect(text).toContain("<b>自分</b>");
+    expect((await open("/logs?q=データベースの回答")).text).toContain("Claude Code（claude-opus-5-6）");
+    expect((await open("/logs/claude_code/s2")).text).toContain("<b>Claude Code</b>");
+  });
+
   it("会話の一覧を続きまで漏れなく読める", async () => {
     for (let i = 0; i < 32; i++) await addLogs(["x"], { session_id: `会話${i}` });
     const first = (await open("/logs")).text;

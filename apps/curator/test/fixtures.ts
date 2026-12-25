@@ -11,6 +11,7 @@ export const log = (n: number, content: string, extra: Partial<Log> = {}): Log =
   part_count: 1,
   turn_index: n,
   role: "user",
+  model: null,
   content,
   message_at: null,
   received_at: Date.parse("2026-12-24T03:00:00Z"),

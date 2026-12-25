@@ -21,6 +21,7 @@ export function toMessages(utterance: Utterance): Message[] {
     part_count: parts.length,
     turn_index: utterance.turn,
     role: utterance.role,
+    ...(utterance.model && { model: utterance.model }),
     content: part,
     ...(utterance.at !== null && { message_at: utterance.at }),
   }));

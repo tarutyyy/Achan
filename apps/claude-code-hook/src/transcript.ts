@@ -1,5 +1,5 @@
 import { open } from "node:fs/promises";
-import { redact } from "@agent-chan/shared";
+import { LIMITS, redact } from "@agent-chan/shared";
 
 /** 会話ファイルをどこまで読んだか。ファイルは末尾に追記されるだけなので、続きから読める。 */
 export type Position = { offset: number; turn: number; title: string | null };
@@ -9,6 +9,8 @@ export type Utterance = {
   turn: number;
   role: "user" | "assistant";
   text: string;
+  /** 発言したAIのモデル名。 */
+  model?: string;
   at: number | null;
   /** この発言まで送り終えたときの、次に読む位置。 */
   next: Position;
@@ -91,7 +93,7 @@ const firstLine = ({ role, text }: { role: string; text: string }) =>
 /** 先に切ると、途中で切れた鍵を見落とす。必ず伏せ字にしてから切る。 */
 const toTitle = (text: string, max: number) => redact(text.trim()).slice(0, max).toWellFormed();
 
-type Found = { role: "user" | "assistant"; text: string };
+type Found = { role: "user" | "assistant"; text: string; model?: string };
 
 function readUtterance(line: Json): Found | "unreadable" | null {
   if (line.isSidechain === true) return null;
@@ -103,8 +105,14 @@ function readUtterance(line: Json): Found | "unreadable" | null {
   const content = isObject(line.message) ? readContent(line.message.content) : undefined;
   if (content === undefined || typeof line.uuid !== "string") return "unreadable";
   const text = line.type === "user" ? cleanUserText(content) : content;
-  return text.trim() ? { role: line.type, text } : null;
+  if (!text.trim()) return null;
+  const model = line.type === "assistant" && isObject(line.message) ? readModel(line.message.model) : null;
+  return { role: line.type, text, ...(model && { model }) };
 }
+
+/** エラーの表示など、Claude Code自身が作った発言は <synthetic> になっている。モデル名とみなさない。 */
+const readModel = (model: unknown): string | null =>
+  typeof model === "string" && model.length <= LIMITS.modelLength && /^[\w.:@/[\]-]+$/.test(model) ? model : null;
 
 /** AIの作業中に送った発言は、別の種類の行として保存される。 */
 function readQueued(line: Json): Found | "unreadable" | null {

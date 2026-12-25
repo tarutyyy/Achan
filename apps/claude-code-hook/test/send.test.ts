@@ -67,6 +67,13 @@ describe("会話の送信", () => {
     expect(beats).toHaveLength(3);
   });
 
+  it("AIの発言には、モデル名を付けて送る", async () => {
+    const message = { role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: "答え" }] };
+    await conversation("s1", [user("質問"), assistant("", { message })]);
+    await send();
+    expect(logs[0]!.messages.map((m) => m.model)).toEqual([undefined, "claude-opus-5-6"]);
+  });
+
   it("鍵やパスワードは、題名も本文も伏せてから送る", async () => {
     await conversation("s1", [user("password=hunter2hunter2 で入れない")]);
     await send();
