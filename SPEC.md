@@ -361,6 +361,7 @@ CREATE TABLE interaction_logs (
   skip_curation INTEGER NOT NULL DEFAULT 0 CHECK (skip_curation IN (0, 1)),
   processed_at  INTEGER,
   archived_at   INTEGER,
+  model         TEXT,                     -- 発言したAIのモデル名。利用者の発言と、不明ならNULL
   UNIQUE (platform, session_id, message_key, content_hash, part_index)
 );
 
@@ -507,6 +508,8 @@ WHERE id = :proposal_id AND status = 'pending'
 - 同じ `source` で内容が変わっていれば、新しい版として追加する。編纂係には最新の版だけを渡す。
 - 再生成や編集で別のメッセージIDになったものは、別のメッセージとして残す。
 - `log_exclusions` にある会話は保存せず、`excluded_count` に数える。
+- AIの発言には、分かればモデル名（`model`）を付ける。画面と編纂では「AI」とだけ書かず、`Claude Code（claude-opus-5-6）` のようにサービス名とモデル名で示す。
+- モデル名は、フックでは会話ファイルの値を使う。`log_append` ではAIの自己申告なので、正しいとは限らない。
 
 ---
 
