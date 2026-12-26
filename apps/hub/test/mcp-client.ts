@@ -30,3 +30,8 @@ export async function callJson(name: string, args?: Record<string, unknown>, age
   if (isError) throw new Error(text);
   return JSON.parse(text);
 }
+
+/** 承認専用の鍵でつなぐ。 */
+export async function connectReviewer(agent_id = "codex") {
+  return connect(agent_id, (await issueToken(env.DB, { agent_id, role: "reviewer" }, NOW)).token);
+}

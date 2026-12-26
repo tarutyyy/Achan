@@ -2,17 +2,14 @@ import { LIMITS } from "@agent-chan/shared";
 import type { Memory } from "../db/memories.ts";
 import type { Proposal } from "../db/proposals.ts";
 import type { HubError } from "../errors.ts";
-import { diff } from "./diff.ts";
+import { type Entry, isHalved, isStale, proposalChanges, reasonToOpen, SIGNS } from "../review.ts";
 import { describe } from "./error.tsx";
 import { Form } from "./form.tsx";
 import { Markdown, Page, Time, wikiPath } from "./layout.tsx";
 import { SourceRefs } from "./wiki.tsx";
 
-type Entry = { proposal: Proposal; memory: Memory | null };
-
 const ACTION_NAMES = { create: "新しい記事", update: "記事の更新", delete: "記事の削除" } as const;
 const STATUS_NAMES = { pending: "承認待ち", approved: "承認済み", rejected: "却下済み" } as const;
-const SIGNS = { add: "+", del: "-", same: " ", skip: "…" } as const;
 
 const Summary = ({ proposal }: { proposal: Proposal }) => (
   <p class="meta">
@@ -21,39 +18,13 @@ const Summary = ({ proposal }: { proposal: Proposal }) => (
   </p>
 );
 
-const isStale = ({ proposal, memory }: Entry) => (memory?.version ?? null) !== proposal.base_version;
-/** 記事の大部分が消える更新。編纂の誤りかもしれない。 */
-const isHalved = ({ proposal, memory }: Entry) =>
-  proposal.action === "update" &&
-  memory !== null &&
-  (proposal.proposed_body_md ?? "").length <= memory.body_md.length / 2;
-
-/** 一覧からまとめて承認せず、1件ずつ確かめてもらう理由。 */
-function reasonToOpen(entry: Entry): string | null {
-  if (isStale(entry)) return "記事が変わったため承認できません";
-  if (entry.proposal.action === "delete") return "記事の削除です";
-  if (isHalved(entry)) return "本文が半分以下になります";
-  return null;
-}
-
-/** 見出しとタグの変更も見落とさないよう、本文と一緒に比べる。 */
-const asText = (title: string, tags: string[], body: string) =>
-  `題名: ${title}\nタグ: ${tags.join(", ")}\n\n${body}`;
-
-const Changes = ({ proposal, memory }: Entry) => {
-  const before = memory ? asText(memory.title, memory.tags, memory.body_md) : "";
-  const after =
-    proposal.action === "delete"
-      ? ""
-      : asText(proposal.proposed_title ?? "", proposal.proposed_tags, proposal.proposed_body_md ?? "");
-  return (
-    <pre class="diff">
-      {diff(before, after).map((line) => (
-        <span class={line.kind}>{`${SIGNS[line.kind]} ${line.text}\n`}</span>
-      ))}
-    </pre>
-  );
-};
+const Changes = (entry: Entry) => (
+  <pre class="diff">
+    {proposalChanges(entry).map((line) => (
+      <span class={line.kind}>{`${SIGNS[line.kind]} ${line.text}\n`}</span>
+    ))}
+  </pre>
+);
 
 const ProposalRow = ({ entry }: { entry: Entry }) => {
   const { proposal } = entry;

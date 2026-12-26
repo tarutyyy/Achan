@@ -121,6 +121,23 @@ export const proposeMemoryInput = z
   );
 export const getMemoryInput = z.strictObject({ slug: memorySlug });
 
+// チャットからの承認
+/** 承認や却下を伝えた、オーナーの言葉。 */
+const ownerWords = text(500);
+export const getReviewInput = z.strictObject({ proposal_id: id });
+export const approveReviewInput = z.strictObject({
+  proposal_id: id,
+  confirm_code: text(64),
+  owner_words: ownerWords,
+  // 省いた項目が消えないよう、直すときはすべて書かせる
+  edit: z.strictObject({ ...proposalContent, tags }).optional(),
+});
+export const rejectReviewInput = z.strictObject({
+  proposal_id: id,
+  owner_words: ownerWords,
+  requeue: z.boolean().optional(),
+});
+
 // 対話ログ
 const logRole = z.enum(["user", "assistant"]);
 const sessionId = text(200);
@@ -224,6 +241,8 @@ export type SearchMemoriesInput = z.output<typeof searchMemoriesInput>;
 export type ListMemoriesInput = z.output<typeof listMemoriesInput>;
 export type ProposalInput = z.output<typeof proposalInput>;
 export type ProposeMemoryInput = z.output<typeof proposeMemoryInput>;
+export type ApproveReviewInput = z.output<typeof approveReviewInput>;
+export type RejectReviewInput = z.output<typeof rejectReviewInput>;
 export type IngestLogsInput = z.output<typeof ingestLogsInput>;
 export type ExclusionInput = z.output<typeof exclusionInput>;
 export type HeartbeatInput = z.output<typeof heartbeatInput>;

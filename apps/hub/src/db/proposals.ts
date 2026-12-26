@@ -163,6 +163,7 @@ export async function approveProposals(
   reviewer: string,
   now: number,
   edit?: ProposalEdit,
+  note?: string,
 ): Promise<Proposal[]> {
   if (edit && ids.length !== 1) throw new Error("直して承認できるのは1件ずつです");
   const operationId = crypto.randomUUID();
@@ -186,7 +187,7 @@ export async function approveProposals(
              AND (o.created_at, o.id) < (memory_proposals.created_at, memory_proposals.id))
          RETURNING *`,
       )
-      .bind(JSON.stringify(ids), reviewer, now, operationId, edit ? "オーナーが直して承認しました" : null),
+      .bind(JSON.stringify(ids), reviewer, now, operationId, note ?? (edit ? "オーナーが直して承認しました" : null)),
     // 版番号は削除後も続ける。削除の版には、消す直前の内容を残す
     db
       .prepare(
@@ -246,8 +247,9 @@ export async function approveProposal(
   reviewer: string,
   now: number,
   edit?: ProposalEdit,
+  note?: string,
 ): Promise<Proposal> {
-  const [approved] = await approveProposals(db, [id], reviewer, now, edit);
+  const [approved] = await approveProposals(db, [id], reviewer, now, edit, note);
   if (approved) return approved;
   const { status } = await findProposalRow(db, id);
   throw new HubError(status === "pending" ? "STALE_PROPOSAL" : "ALREADY_REVIEWED");

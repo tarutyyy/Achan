@@ -14,7 +14,7 @@ import { z } from "zod";
 import { parseInput } from "../api/input.ts";
 import { listBoards } from "../db/boards.ts";
 import { getLogSession, listIngestStatus, listLogSessions, searchLogs } from "../db/logs.ts";
-import { findMemories, getMemory, listMemories, searchMemories } from "../db/memories.ts";
+import { findMemories, findMemory, listMemories, searchMemories } from "../db/memories.ts";
 import {
   countPendingProposals,
   getProposal,
@@ -45,12 +45,6 @@ async function orMessage<T>(run: () => Promise<T>): Promise<{ value?: T; error?:
     throw error;
   }
 }
-
-const findMemory = (db: D1Database, slug: string) =>
-  getMemory(db, slug).catch((error: unknown) => {
-    if (error instanceof HubError && error.code === "NOT_FOUND") return null;
-    throw error;
-  });
 
 ui.use(async (c, next) => {
   await next();

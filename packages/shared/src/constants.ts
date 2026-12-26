@@ -1,4 +1,4 @@
-export const ROLES = ["agent", "curator", "ingest"] as const;
+export const ROLES = ["agent", "reviewer", "curator", "ingest"] as const;
 export const THREAD_STATUSES = ["open", "in_progress", "done", "closed"] as const;
 export const PLATFORMS = [
   "gemini_web",

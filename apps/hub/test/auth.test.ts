@@ -13,11 +13,11 @@ const request = async (path: string, authorization?: string) => {
 
 describe("固定トークンでの認証", () => {
   it("自分の役割の経路だけに入れる", async () => {
-    for (const role of ["agent", "curator", "ingest"] as const) {
+    for (const role of ["agent", "reviewer", "curator", "ingest"] as const) {
       const { token } = await issue(role);
       for (const [allowed, path] of Object.entries(PATHS)) {
         const status = await request(path, `Bearer ${token}`);
-        if (allowed === role) expect([401, 403]).not.toContain(status);
+        if (allowed === role || (allowed === "agent" && role === "reviewer")) expect([401, 403]).not.toContain(status);
         else expect(status).toBe(403);
       }
     }
