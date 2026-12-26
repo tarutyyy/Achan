@@ -26,10 +26,16 @@ function toMemory({ id: _, tags_json, source_refs_json, ...rest }: MemoryRow) {
   };
 }
 
-export async function getMemory(db: D1Database, slug: string): Promise<Memory> {
+/** 記事がなければnull。 */
+export async function findMemory(db: D1Database, slug: string): Promise<Memory | null> {
   const row = await db.prepare("SELECT * FROM memories WHERE slug = ?1").bind(slug).first<MemoryRow>();
-  if (!row) throw new HubError("NOT_FOUND");
-  return toMemory(row);
+  return row && toMemory(row);
+}
+
+export async function getMemory(db: D1Database, slug: string): Promise<Memory> {
+  const memory = await findMemory(db, slug);
+  if (!memory) throw new HubError("NOT_FOUND");
+  return memory;
 }
 
 /** 記事をまとめて読む。ないものは含めない。 */

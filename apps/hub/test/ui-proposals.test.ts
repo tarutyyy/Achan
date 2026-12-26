@@ -3,7 +3,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { getMemory } from "../src/db/memories.ts";
 import { approveProposal, getProposal, listRevisions, submitProposal } from "../src/db/proposals.ts";
-import { diff } from "../src/ui/diff.ts";
+import { diff } from "../src/diff.ts";
 import { addLogs, count, NOW } from "./helpers.ts";
 import { open, submit } from "./ui-client.ts";
 
