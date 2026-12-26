@@ -27,7 +27,7 @@ app.use(
 );
 
 // プログラムからの入口。固定トークンで確かめ、知らない経路もここで終える
-app.use("/mcp", requireToken("agent"));
+app.use("/mcp", requireToken("agent", "reviewer"));
 app.all("/mcp", (c) => handleMcp(c.req.raw, c.env.DB, c.get("principal")));
 app.use("/api/internal/*", requireToken("curator"));
 app.route("/api/internal", internal);

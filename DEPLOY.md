@@ -49,6 +49,15 @@
 記録しない会話には、見出しも渡さない。その場だけ記録しないときは `ACHAN_SKIP=1 claude` で始める。やめるときは `pnpm hook:uninstall` のあと、トークンを失効させる。
 フックを直したときは、もう一度 `pnpm hook:install` を実行する。
 
+## チャットからの承認（使うAIごと）
+
+1. `pnpm tokens issue <AIの名前> reviewer --remote` でトークンを発行する。普段の `agent` のトークンとは別に用意する。
+2. 使うAIに、`achan-review` という名前で2つ目のMCPを足す。URLは同じ `https://achan.tarutyyy.boo/mcp` で、`Authorization: Bearer <発行したトークン>` を付ける。
+3. 承認と却下のたびに確認が出るようにする。Claude Codeでは、`~/.claude/settings.json` の `permissions.ask` に `mcp__achan-review__review_approve` と `mcp__achan-review__review_reject` を書く。
+4. 新しい会話で「承認待ちの提案を見せて」と頼む。
+
+ブラウザ版とスマホでは、段階4のログインができるまで使えない。やめるときは、トークンを失効させる。
+
 ## 編纂係（1台だけ）
 
 1. `pnpm tokens issue curator curator --remote` でトークンを発行し、`pnpm curator:install` の標準入力に渡す。

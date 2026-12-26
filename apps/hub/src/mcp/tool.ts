@@ -12,6 +12,14 @@ export const WRITES = {
   openWorldHint: false,
 };
 
+/** Wikiを変える判断。使う側のAIが、実行の前に確認を出せるようにする。 */
+export const DECIDES = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: false,
+};
+
 export const KEY_NOTE =
   "idempotency_keyには毎回新しい値を使い、失敗して送り直すときだけ同じ値を使ってください。";
 
